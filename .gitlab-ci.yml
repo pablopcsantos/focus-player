@@ -1,6 +1,7 @@
 stages:
   - validate
   - build
+  - package
 
 static-check:
   stage: validate
@@ -19,7 +20,32 @@ windows-build:
     - cmake --build build --verbose
     - test -f build/FocusPlayer.exe
   artifacts:
-    when: on_success
     paths:
       - build/FocusPlayer.exe
-    expire_in: 14 days
+    expire_in: 30 days
+
+portable-package:
+  stage: package
+  image: python:3.12-alpine
+  needs:
+    - job: windows-build
+      artifacts: true
+  script:
+    - python scripts/package_portable.py
+  artifacts:
+    paths:
+      - dist/FocusPlayer-Windows-x64.zip
+      - dist/SHA256SUMS.txt
+    expire_in: 90 days
+
+gitlab-release:
+  stage: package
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  needs:
+    - job: portable-package
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$/'
+  script:
+    - glab auth login --hostname "$CI_SERVER_HOST" --job-token "$CI_JOB_TOKEN"
+    - glab release create "$CI_COMMIT_TAG" --notes "Versão de desenvolvimento do Focus Player para Windows x64. O arquivo portátil requer libVLC 3.x x64 instalada; o modo foco não restringe o acesso a outros aplicativos do Windows. Consulte o LEIA-ME.txt." --use-package-registry=false dist/FocusPlayer-Windows-x64.zip dist/SHA256SUMS.txt
