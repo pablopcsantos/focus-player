@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <wchar.h>
+#include <shlobj.h>
 #define VLC_API(X) \
  X(const char*,get_version,(void)) \
  X(void*,new,(int,const char* const*)) \
@@ -30,10 +31,12 @@ VLC_API(DECL)
 enum { PLAYING=3, ENDED=6, FAILED=7 };
 static HMODULE vlc_dll;
 static void *vlc, *mp;
-static HWND setup,edit,screen,modebox;
+static HWND setup,edit,screen,modebox,video_window;
 static int mode,paused,interruptions,lost_focus;
 static int64_t limit,watched,maxpos,waited;
 static ULONGLONG last;
+static WCHAR current_file[MAX_PATH];
+static ULONGLONG session_start;
 static int load_vlc(void) {
     WCHAR dir[MAX_PATH],dll[MAX_PATH]; DWORD n=sizeof(dir);
     HMODULE h=0;
@@ -76,11 +79,27 @@ static void load_settings(void){
     if(value>3)value=1;
     SendMessageW(modebox,CB_SETCURSEL,value,0);SetWindowTextW(edit,mins);
 }
+static void record_session(const WCHAR *result){
+    WCHAR dir[MAX_PATH],path[MAX_PATH];
+    if(SHGetFolderPathW(NULL,CSIDL_LOCAL_APPDATA|CSIDL_FLAG_CREATE,NULL,SHGFP_TYPE_CURRENT,dir)!=S_OK)return;
+    if(wcslen(dir)>MAX_PATH-40)return;
+    swprintf(path,MAX_PATH,L"%ls\\FocusPlayer",dir);
+    CreateDirectoryW(path,NULL);
+    wcscat(path,L"\\sessions.tsv");
+    FILE *f=_wfopen(path,L"a, ccs=UTF-8");
+    if(!f)return;
+    SYSTEMTIME t;GetLocalTime(&t);
+    fwprintf(f,L"%04u-%02u-%02u %02u:%02u:%02u\t%d\t%lld\t%d\t%ls\t%ls\n",
+        t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,
+        mode,(long long)(watched/1000),interruptions,result,current_file);
+    fclose(f);
+}
 static void finish(const WCHAR *msg){
+    record_session(msg);
     if(screen)KillTimer(screen,1);
     SetThreadExecutionState(ES_CONTINUOUS);
     if(mp){v_media_player_stop(mp);v_media_player_release(mp);mp=NULL;}
-    if(screen){DestroyWindow(screen);screen=NULL;}
+    if(screen){DestroyWindow(screen);screen=NULL;video_window=NULL;}
     ShowWindow(setup,SW_SHOW);
     WCHAR summary[512];
     swprintf(summary,512,L"%ls\n\nTempo assistido: %lld min %02lld s\nInterrupções: %d",msg,(long long)(watched/60000),(long long)((watched/1000)%60),interruptions);
@@ -124,6 +143,11 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
         else if(w&&lost_focus){lost_focus=0;if(mode==3)MessageBoxW(h,L"Você retornou ao Focus Player. Continue sua sessão!",L"Retomar foco",MB_OK|MB_ICONINFORMATION);}
         return 0;
     }
+    if(m==WM_SIZE&&video_window){
+        RECT r;GetClientRect(h,&r);
+        MoveWindow(video_window,0,0,r.right,r.bottom>56?r.bottom-56:r.bottom,TRUE);
+        return 0;
+    }
     if(m==WM_KEYDOWN&&mp){if(w==VK_ESCAPE)finish(L"Sessão encerrada pelo usuário.");else key(w);return 0;}
     if(m==WM_CLOSE){if(mp)finish(L"Sessão encerrada pelo usuário.");return 0;}
     if(m==WM_PAINT){
@@ -150,6 +174,7 @@ static void start(void){
     OPENFILENAMEW o={0};o.lStructSize=sizeof(o);o.hwndOwner=setup;o.lpstrFile=file;o.nMaxFile=MAX_PATH;
     o.lpstrFilter=L"Vídeos\0*.mp4;*.mkv;*.avi;*.mov;*.webm;*.wmv;*.ts;*.m4v\0Todos\0*.*\0";o.Flags=OFN_FILEMUSTEXIST;
     if(!GetOpenFileNameW(&o))return;
+    wcsncpy(current_file,file,MAX_PATH-1);current_file[MAX_PATH-1]=0;
     mode=(int)SendMessageW(modebox,CB_GETCURSEL,0,0);
     if(mode<0||mode>3)mode=1;
     save_settings();
@@ -162,13 +187,13 @@ static void start(void){
     screen=CreateWindowExW(0,L"FocusScreen",L"Focus Player - Esc para sair",(mode==3?WS_POPUP:WS_OVERLAPPEDWINDOW)|WS_VISIBLE|WS_CLIPCHILDREN,
         vx,vy,vw,vh,NULL,NULL,NULL,NULL);
     if(!screen){v_media_player_release(mp);mp=NULL;return;}
-    HWND video=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_DISABLED|SS_BLACKRECT,
+    video_window=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_DISABLED|SS_BLACKRECT,
         0,0,vw,vh-56,screen,NULL,NULL,NULL);
     ShowWindow(setup,SW_HIDE);SetFocus(screen);
-    v_media_player_set_hwnd(mp,video);
+    v_media_player_set_hwnd(mp,video_window);
     v_video_set_key_input(mp,0);v_video_set_mouse_input(mp,0);
     if(v_media_player_play(mp)!=0){finish(L"Não foi possível iniciar a reprodução.");return;}
-    last=GetTickCount64();SetTimer(screen,1,250,NULL);
+    last=GetTickCount64();session_start=last;SetTimer(screen,1,250,NULL);
 }
 static LRESULT CALLBACK setup_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_COMMAND&&LOWORD(w)==1){start();return 0;}
