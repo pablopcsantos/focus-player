@@ -1,17 +1,25 @@
-stages: [validate, build]
+stages:
+  - validate
+  - build
+
 static-check:
   stage: validate
   image: python:3.12-alpine
   script:
     - python tests/check_source.py
+
 windows-build:
   stage: build
-  tags: [windows, x64, cmake]
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+  image: debian:bookworm-slim
+  before_script:
+    - apt-get update
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build gcc-mingw-w64-x86-64
   script:
-    - cmake -S . -B build -A x64
-    - cmake --build build --config Release
+    - cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build --verbose
+    - test -f build/FocusPlayer.exe
   artifacts:
-    paths: [build/Release/FocusPlayer.exe]
+    when: on_success
+    paths:
+      - build/FocusPlayer.exe
     expire_in: 14 days
