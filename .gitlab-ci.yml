@@ -19,6 +19,7 @@ windows-build:
     - cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_BUILD_TYPE=Release
     - cmake --build build --verbose
     - test -f build/FocusPlayer.exe
+    - test -f build/FocusPlayer-Foco.exe
   artifacts:
     paths:
       - build/FocusPlayer.exe

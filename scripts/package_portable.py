@@ -2,28 +2,36 @@ from pathlib import Path
 import hashlib
 import zipfile
 
-root = Path("dist")
+root=Path("dist")
 root.mkdir(exist_ok=True)
-exe = Path("build/FocusPlayer.exe")
-assert exe.is_file() and exe.stat().st_size > 0
-readme = """FOCUS PLAYER - WINDOWS x64 - VERSAO DE DESENVOLVIMENTO
+files=[Path("build/FocusPlayer.exe"),Path("build/FocusPlayer-Foco.exe")]
+for f in files:
+    assert f.is_file() and f.stat().st_size>0, f"Arquivo ausente: {f}"
+readme="""FOCUS PLAYER - WINDOWS x64 - PREVIA TECNICA
 
-Este programa e independente da Microsoft Store.
-Para executar, instale o VLC 3.x de 64 bits (libVLC).
-Extraia o ZIP e abra FocusPlayer.exe.
+Requer VLC 3.x de 64 bits instalado (libVLC).
+Extraia ambos os EXEs para a mesma pasta.
 
-IMPORTANTE: O modo foco atual NAO bloqueia o uso de outros programas,
-pastas, Explorador de Arquivos ou atalhos do Windows. Para isolamento
-real e necessario configurar uma sessao de quiosque/restrita do Windows
-por um administrador, com recuperacao e saida de emergencia.
+FocusPlayer.exe: modo comum.
+FocusPlayer-Foco.exe: cria um desktop Windows separado e inicia o player nele.
+O Explorador e as janelas normais ficam no desktop original.
 
-Este pacote NAO inclui libVLC nem plugins VLC.
-Nao e um instalador nem uma versao de bloqueio garantido.
+IMPORTANTE:
+- O modo desktop separado nao e uma politica de controle de aplicativos.
+- Nao garante bloqueio absoluto; Ctrl+Alt+Del e mecanismos de recuperacao
+  do Windows permanecem disponiveis.
+- Se houver problemas, use Ctrl+Alt+Del para acessar as opcoes do Windows
+  (incluindo sair da conta). Ao fechar o player, o launcher tenta restaurar
+  o desktop original.
+- Teste primeiro em uma conta de usuario separada e salve seu trabalho.
+- O player permite selecionar arquivos; nao execute programas desconhecidos.
+- Nao requer direitos administrativos nem altera o shell do Windows.
+- O launcher ainda nao foi validado em um computador Windows real.
 """
-archive = root / "FocusPlayer-Windows-x64.zip"
-with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-    z.write(exe, "FocusPlayer.exe")
-    z.writestr("LEIA-ME.txt", readme)
-digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-(root / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n")
+archive=root/"FocusPlayer-Windows-x64.zip"
+with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
+    for f in files:z.write(f,f.name)
+    z.writestr("LEIA-ME.txt",readme)
+digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+(root/"SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n")
 print(f"Created {archive}: {archive.stat().st_size} bytes")
