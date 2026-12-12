@@ -1,0 +1,17 @@
+stages: [validate, build]
+static-check:
+  stage: validate
+  image: python:3.12-alpine
+  script:
+    - python tests/check_source.py
+windows-build:
+  stage: build
+  tags: [windows, x64, cmake]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - cmake -S . -B build -A x64
+    - cmake --build build --config Release
+  artifacts:
+    paths: [build/Release/FocusPlayer.exe]
+    expire_in: 14 days
