@@ -51,6 +51,16 @@ class FocusSession:
         return self.mode == "Intenso"
 
     @property
+    def ends_at_goal(self) -> bool:
+        """Leve/Moderado encerrarão ao completar minutos de vídeo assistido."""
+        return self.mode in ("Leve", "Moderado") and self.goal_minutes > 0
+
+    @property
+    def requires_pause_confirmation(self) -> bool:
+        """Normal/Leve: pausa direta. Moderado/Intenso: confirma primeiro."""
+        return self.mode in ("Moderado", "Intenso")
+
+    @property
     def reached_goal(self) -> bool:
         return bool(self.goal_minutes) and self.watched_seconds >= self.goal_minutes * 60
 
