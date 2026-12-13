@@ -66,3 +66,7 @@ O código fonte do player é separado do runtime libVLC. A inclusão futura de D
 Foi desenvolvido um **modelo AppLocker de auditoria restritiva** que simula, para uma **conta local padrão separada**, bloquear executáveis que não sejam o Focus Player ou componentes essenciais do logon. Todas as outras contas possuem regra `Allow *` no modelo; a conta de estudos tem uma regra `Deny *` com exceções explícitas. Ele **não é aplicado automaticamente e não constitui bloqueio funcional validado**. O Explorador de Arquivos continua como exceção necessária ao estudo do logon, e EXE não cobre scripts, DLLs ou apps empacotados.
 
 O pacote ZIP inclui `Ferramentas/New-FocusStrictAuditPolicy.ps1` e o XML correspondente, o simulador `Test-FocusAuditPolicy.ps1`, o coletor local `Get-FocusAppLockerEvents.ps1` e orientações detalhadas em `Ferramentas/ETAPA-2-BLOQUEIO-APPS.md`. Nenhuma dessas ferramentas ativa regras, modifica serviços ou altera a conta do Windows. O recurso deve ser avaliado em conta de estudos, com administrador de recuperação e testes da configuração no Windows 11 Home antes de qualquer imposição.
+
+### Diagnóstico simples de compatibilidade
+
+No ZIP, clique duas vezes em `Diagnosticar-FocusPlayer.cmd` **fora da sessão dedicada**. Ele executa apenas o diagnóstico de leitura, mostra o resultado e salva um relatório em `%TEMP%\FocusPlayer-Diagnostico.txt`. Não requer instalar política AppLocker nem altera a configuração do Windows. A conta de estudos, o teste de restrição e a política de auditoria continuam como funcionalidades experimentais separadas.

@@ -50,6 +50,7 @@ with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
     for f in files:z.write(f,f.name)
     z.write("assets/focus-player.ico","FocusPlayer.ico")
     z.write("scripts/Diagnostico-ControleApps.ps1","Ferramentas/Diagnostico-ControleApps.ps1")
+    z.write("scripts/Diagnosticar-FocusPlayer.cmd","Diagnosticar-FocusPlayer.cmd")
     z.write("scripts/New-FocusAuditPolicy.ps1","Ferramentas/New-FocusAuditPolicy.ps1")
     z.write("scripts/Test-FocusAuditPolicy.ps1","Ferramentas/Test-FocusAuditPolicy.ps1")
     z.write("scripts/New-FocusStrictAuditPolicy.ps1","Ferramentas/New-FocusStrictAuditPolicy.ps1")

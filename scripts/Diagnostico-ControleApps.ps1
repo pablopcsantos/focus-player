@@ -13,7 +13,7 @@ $ErrorActionPreference='Stop'
 $nt=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $service=Get-Service -Name 'AppIDSvc' -ErrorAction SilentlyContinue
 $cmdlets=[ordered]@{}
-foreach($name in @('Get-AppLockerPolicy','Set-AppLockerPolicy','New-AppLockerPolicy','Get-CIPolicy','ConvertFrom-CIPolicy','CiTool.exe')){
+foreach($name in @('Get-AppLockerPolicy','Set-AppLockerPolicy','New-AppLockerPolicy','Get-CIPolicy','ConvertFrom-CIPolicy','CiTool.exe','Test-AppLockerPolicy','Get-AppLockerFileInformation')){
   $c=Get-Command -Name $name -ErrorAction SilentlyContinue
   $cmdlets[$name]=[bool]$c
 }
