@@ -45,16 +45,47 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR args,int show){
 
     STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};
     si.cb=sizeof(si);si.lpDesktop=desktop_name;
-    BOOL launched=CreateProcessW(path,cmd,NULL,NULL,FALSE,0,NULL,NULL,&si,&pi);
+    /*
+     * A job object limits new child processes created by FocusPlayer.
+     * It is not a system-wide application blocker: unrelated Windows
+     * processes and shortcuts remain outside this job.
+     */
+    HANDLE job=CreateJobObjectW(NULL,NULL);
+    BOOL job_ready=FALSE;
+    if(job){
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim={0};
+        lim.BasicLimitInformation.LimitFlags=
+            JOB_OBJECT_LIMIT_ACTIVE_PROCESS|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        lim.BasicLimitInformation.ActiveProcessLimit=1;
+        job_ready=SetInformationJobObject(job,JobObjectExtendedLimitInformation,
+                                         &lim,sizeof(lim));
+        if(!job_ready){CloseHandle(job);job=NULL;}
+    }
+    BOOL launched=CreateProcessW(path,cmd,NULL,NULL,FALSE,CREATE_SUSPENDED,NULL,NULL,&si,&pi);
     if(!launched){
+        if(job)CloseHandle(job);
         CloseDesktop(isolated);
         MessageBoxW(NULL,L"Não foi possível iniciar FocusPlayer.exe no desktop separado.",L"Focus Player",MB_ICONERROR);
+        return 1;
+    }
+    if(job_ready&&!AssignProcessToJobObject(job,pi.hProcess)){
+        /* Some hosts assign the process to an incompatible pre-existing job.
+           Continue without job confinement instead of trapping the user. */
+        CloseHandle(job);job=NULL;
+    }
+    if(ResumeThread(pi.hThread)==(DWORD)-1){
+        TerminateProcess(pi.hProcess,1);
+        WaitForSingleObject(pi.hProcess,5000);
+        CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
+        if(job)CloseHandle(job);
+        CloseDesktop(isolated);
+        MessageBoxW(NULL,L"Falha ao iniciar o processo do reprodutor.",L"Focus Player",MB_ICONERROR);
         return 1;
     }
     CloseHandle(pi.hThread);
     if(!SwitchDesktop(isolated)){
         TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,5000);
-        CloseHandle(pi.hProcess);CloseDesktop(isolated);
+        CloseHandle(pi.hProcess);if(job)CloseHandle(job);CloseDesktop(isolated);
         MessageBoxW(NULL,L"Não foi possível entrar no desktop separado.",L"Focus Player",MB_ICONERROR);
         return 1;
     }
@@ -63,6 +94,6 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR args,int show){
         /* In case of failure, Ctrl+Alt+Del / sign out remains available. */
         MessageBoxW(NULL,L"Falha ao restaurar desktop. Use Ctrl+Alt+Del e saia da sessão.",L"Focus Player",MB_ICONERROR);
     }
-    CloseHandle(pi.hProcess);CloseDesktop(isolated);
+    CloseHandle(pi.hProcess);if(job)CloseHandle(job);CloseDesktop(isolated);
     return 0;
 }
