@@ -29,6 +29,9 @@
  X(int,video_get_spu,(void*)) \
  X(void*,video_get_spu_description,(void*)) \
  X(int,video_set_spu,(void*,int)) \
+ X(int64_t,video_get_spu_delay,(void*)) \
+ X(int,video_set_spu_delay,(void*,int64_t)) \
+ X(void,video_set_aspect_ratio,(void*,const char*)) \
  X(int,video_set_subtitle_file,(void*,const char*)) \
  X(void,track_description_list_release,(void*)) \
  X(int,media_player_get_state,(void*)) \
@@ -418,6 +421,12 @@ static void choose_media_track(int subtitle){
         AppendMenuW(menu,MF_SEPARATOR,0,NULL);
         AppendMenuW(menu,MF_STRING,ID_TRACK_EXTERNAL,L"Abrir arquivo de legendas...");
     }
+    if(subtitle){
+        AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+        AppendMenuW(menu,MF_STRING,1271,L"Legenda 0,1 s mais tarde");
+        AppendMenuW(menu,MF_STRING,1272,L"Legenda 0,1 s mais cedo");
+        AppendMenuW(menu,MF_STRING,1273,L"Sincronização normal (0 s)");
+    }
     HWND source=subtitle?subtitle_btn:audio_btn;
     RECT rect={0};if(source)GetWindowRect(source,&rect);
     int choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTALIGN|TPM_TOPALIGN,
@@ -430,6 +439,14 @@ static void choose_media_track(int subtitle){
         if(ok!=0)MessageBoxW(screen,L"Não foi possível selecionar esta faixa.",
                              L"Focus Player",MB_ICONWARNING);
     }else if(choice==ID_TRACK_EXTERNAL)load_external_subtitles();
+    else if(subtitle&&choice>=1271&&choice<=1273){
+        int64_t delay=(choice==1273)?0:v_video_get_spu_delay(mp);
+        if(choice==1271)delay+=100000;
+        if(choice==1272)delay-=100000;
+        if(v_video_set_spu_delay(mp,delay)!=0)
+            MessageBoxW(screen,L"Esta mídia não permite alterar o atraso das legendas.",
+                        L"Legendas",MB_ICONWARNING);
+    }
 }
 static void toggle_fullscreen(void){
     if(!screen||overlay_mode)return;
@@ -489,6 +506,15 @@ static void show_options_menu(void){
                 window_fullscreen?L"Sair da tela cheia  (F11)":L"Tela cheia  (F11)");
     AppendMenuW(menu,MF_SEPARATOR,0,NULL);
     AppendMenuW(menu,MF_STRING,1302,L"Salvar quadro como imagem  (F12)");
+    AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+    HMENU ratio=CreatePopupMenu();
+    if(ratio){
+        AppendMenuW(ratio,MF_STRING,1310,L"Original / automático");
+        AppendMenuW(ratio,MF_STRING,1311,L"16:9");
+        AppendMenuW(ratio,MF_STRING,1312,L"4:3");
+        AppendMenuW(ratio,MF_STRING,1313,L"21:9");
+        AppendMenuW(menu,MF_POPUP,(UINT_PTR)ratio,L"Proporção de vídeo");
+    }
     int chapters=v_media_player_get_chapter_count(mp);
     if(chapters>1){
         AppendMenuW(menu,MF_SEPARATOR,0,NULL);
@@ -505,6 +531,10 @@ static void show_options_menu(void){
         case 1302:take_video_snapshot();break;
         case 1303:move_chapter(-1);break;
         case 1304:move_chapter(1);break;
+        case 1310:v_video_set_aspect_ratio(mp,NULL);break;
+        case 1311:v_video_set_aspect_ratio(mp,"16:9");break;
+        case 1312:v_video_set_aspect_ratio(mp,"4:3");break;
+        case 1313:v_video_set_aspect_ratio(mp,"21:9");break;
     }
 }
 static void update_timeline_label(int64_t elapsed,int64_t total){
