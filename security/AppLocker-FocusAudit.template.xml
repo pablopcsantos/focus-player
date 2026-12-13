@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Focus Player - AppLocker EXECUTABLE audit policy TEMPLATE (not enforced).
+  Scope: dedicated non-admin study account __FOCUS_SID__.
+  Everyone is allowed by default. Only that one account has an explicit
+  deny-* rule with narrowly-scoped exceptions.
+  CRITICAL: Windows Explorer is excepted for account sign-in; this
+  template does NOT guarantee prevention of access to folders.
+  An AppLocker EXE rule does NOT control scripts, DLLs or packaged apps.
+-->
+<AppLockerPolicy Version="1">
+  <RuleCollection Type="Exe" EnforcementMode="AuditOnly">
+    <FilePathRule
+      Id="178f3d3b-e1d9-4ac8-870c-84062fb25216"
+      Name="Todos os usuarios: preservar execucao normal"
+      Description="Protege o login e contas administrativas fora da conta dedicada"
+      UserOrGroupSid="S-1-1-0"
+      Action="Allow">
+      <Conditions><FilePathCondition Path="*" /></Conditions>
+    </FilePathRule>
+    <FilePathRule
+      Id="c15fd618-4e25-441b-b2f6-1a17f48f6613"
+      Name="Conta de estudos: simular bloqueio geral"
+      Description="APENAS AUDITORIA - simula negar executaveis exceto Focus Player e logon"
+      UserOrGroupSid="__FOCUS_SID__"
+      Action="Deny">
+      <Conditions><FilePathCondition Path="*" /></Conditions>
+      <Exceptions>
+        <FilePathCondition Path="__PLAYER_EXE__" />
+        <FilePathCondition Path="__FOCUS_EXE__" />
+        <!-- Essential logon / shell executables: review event 8003 before enforcement -->
+        <FilePathCondition Path="%WINDIR%\explorer.exe" />
+        <FilePathCondition Path="%SYSTEM32%\userinit.exe" />
+        <FilePathCondition Path="%SYSTEM32%\sihost.exe" />
+        <FilePathCondition Path="%SYSTEM32%\ctfmon.exe" />
+        <FilePathCondition Path="%SYSTEM32%\taskhostw.exe" />
+        <FilePathCondition Path="%SYSTEM32%\RuntimeBroker.exe" />
+        <FilePathCondition Path="%SYSTEM32%\backgroundTaskHost.exe" />
+        <FilePathCondition Path="%SYSTEM32%\dwm.exe" />
+      </Exceptions>
+    </FilePathRule>
+  </RuleCollection>
+</AppLockerPolicy>
