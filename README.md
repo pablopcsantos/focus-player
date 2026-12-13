@@ -1,5 +1,16 @@
 # Focus Player
 
+## Nova interface escura: Focus Player Modern (prévia Qt)
+
+Foi criada uma **nova interface PySide6/Qt**, baseada nas diretrizes do prompt de design enviado pelo usuário. O objetivo é abandonar os controles rudimentares Win32, com tema grafite profundo, superfícies em camadas, ícones SVG outline, QSS e componentes reutilizáveis. Não é uma simples alteração de cores no EXE anterior.
+
+O job `modern-package` produz `FocusPlayer-Modern-Qt-Preview.zip`, com código e lançador `Iniciar-FocusPlayer-Moderno.cmd`; requer Python 3.11+ e VLC 3.x x64. O job **manual** `modern-windows-exe` oferece a tentativa de empacotamento PyInstaller em um runner Windows (beta); só considere o EXE validado quando o job terminar com sucesso. A versão Win32 existente continua distribuída no job `portable-package`.
+
+A prévia Qt reproduz vídeo com libVLC, oferece linha do tempo, velocidade/volume, faixas e legendas, histórico e modo Intenso topmost com digitação de frase longa para encerrar. **Ela ainda não possui o desktop Win32 separado nem o Job Object do antigo `FocusPlayer-Foco.exe`**. Não afirmar que a proteção é equivalente. Veja `modern/README.md` e `docs/GUI-FOCUS-DARK.md`.
+
+---
+
+
 Reprodutor de vídeos para **Windows 11/10 x64** com uma experiência de concentração e modo opcional de **desktop Win32 separado**, desenvolvido em C (Win32 + libVLC 3.x). Distribuição independente da Microsoft Store, por artefatos do GitLab.
 
 > **Prévia técnica**: o modo dedicado isola a interface de reprodução das janelas normais do Windows, mas **não constitui bloqueio absoluto de aplicativos**. Os recursos de segurança e recuperação do Windows permanecem acessíveis.
