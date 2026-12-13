@@ -1,22 +1,20 @@
 #define _WIN32_WINNT 0x0A00
-#define UNICODE
-#define _UNICODE
 #include <windows.h>
+#include <commdlg.h>
 #include <stdio.h>
 #include <wchar.h>
 
-/* Dedicated Win32 desktop: separates the player from Explorer and other
-   ordinary windows without modifying the user's shell or registry.
-   Secure attention (Ctrl+Alt+Del) and Windows recovery remain available. */
+/* Win32 desktop isolation. Explorer and other ordinary windows stay on the
+   original desktop. This is NOT a security boundary or process allowlist. */
 int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR args,int show){
     (void)inst;(void)prev;(void)args;(void)show;
     HDESK original=GetThreadDesktop(GetCurrentThreadId());
-    if(!original){MessageBoxW(NULL,L"Nao foi possivel obter o desktop atual.",L"Focus Player",MB_ICONERROR);return 1;}
-    WCHAR path[MAX_PATH],cmd[MAX_PATH+8];
+    if(!original){MessageBoxW(NULL,L"Não foi possível obter o desktop atual.",L"Focus Player",MB_ICONERROR);return 1;}
+
+    WCHAR path[MAX_PATH],file[MAX_PATH]=L"";
     DWORD n=GetModuleFileNameW(NULL,path,MAX_PATH);
     if(!n||n>=MAX_PATH){MessageBoxW(NULL,L"Caminho do launcher muito longo.",L"Focus Player",MB_ICONERROR);return 1;}
-    WCHAR *slash=wcsrchr(path,L'\\');
-    if(!slash)return 1;
+    WCHAR *slash=wcsrchr(path,L'\\');if(!slash)return 1;
     *(slash+1)=0;
     if(wcslen(path)+wcslen(L"FocusPlayer.exe")>=MAX_PATH)return 1;
     wcscat(path,L"FocusPlayer.exe");
@@ -24,34 +22,44 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR args,int show){
     if(attr==INVALID_FILE_ATTRIBUTES||(attr&FILE_ATTRIBUTE_DIRECTORY)){
         MessageBoxW(NULL,L"FocusPlayer.exe deve estar na mesma pasta do FocusPlayer-Foco.exe.",L"Focus Player",MB_ICONERROR);return 1;
     }
+
+    /* Choose the media on the ORIGINAL desktop, before entering the
+       distraction-reduced desktop. No file browser is opened there. */
+    OPENFILENAMEW picker={0};
+    picker.lStructSize=sizeof(picker);picker.lpstrFile=file;picker.nMaxFile=MAX_PATH;
+    picker.lpstrTitle=L"Escolha o vídeo antes de iniciar o ambiente de foco";
+    picker.lpstrFilter=L"Vídeos\0*.mp4;*.mkv;*.avi;*.mov;*.webm;*.wmv;*.ts;*.m4v\0Todos os arquivos\0*.*\0";
+    picker.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    if(!GetOpenFileNameW(&picker))return 0;
+
     HDESK isolated=CreateDesktopW(L"FocusPlayerSession",NULL,NULL,0,GENERIC_ALL,NULL);
     if(!isolated){
-        MessageBoxW(NULL,L"Nao foi possivel criar desktop isolado. Verifique se ja existe uma sessao.",L"Focus Player",MB_ICONERROR);
+        MessageBoxW(NULL,L"Não foi possível criar desktop separado.",L"Focus Player",MB_ICONERROR);
         return 1;
     }
+    WCHAR cmd[MAX_PATH*2+80];
+    swprintf(cmd,sizeof(cmd)/sizeof(cmd[0]),L"\"%ls\" --focus-file \"%ls\"",path,file);
+
     STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};
-    si.cb=sizeof(si);
-    si.lpDesktop=L"FocusPlayerSession";
-    swprintf(cmd,sizeof(cmd)/sizeof(cmd[0]),L"\"%ls\"",path);
+    si.cb=sizeof(si);si.lpDesktop=L"FocusPlayerSession";
     BOOL launched=CreateProcessW(path,cmd,NULL,NULL,FALSE,0,NULL,NULL,&si,&pi);
     if(!launched){
         CloseDesktop(isolated);
-        MessageBoxW(NULL,L"Nao foi possivel iniciar FocusPlayer.exe no desktop isolado.",L"Focus Player",MB_ICONERROR);
+        MessageBoxW(NULL,L"Não foi possível iniciar FocusPlayer.exe no desktop separado.",L"Focus Player",MB_ICONERROR);
         return 1;
     }
     CloseHandle(pi.hThread);
     if(!SwitchDesktop(isolated)){
-        TerminateProcess(pi.hProcess,1);
-        WaitForSingleObject(pi.hProcess,5000);
+        TerminateProcess(pi.hProcess,1);WaitForSingleObject(pi.hProcess,5000);
         CloseHandle(pi.hProcess);CloseDesktop(isolated);
-        MessageBoxW(NULL,L"Nao foi possivel entrar no desktop isolado.",L"Focus Player",MB_ICONERROR);
+        MessageBoxW(NULL,L"Não foi possível entrar no desktop separado.",L"Focus Player",MB_ICONERROR);
         return 1;
     }
-    /* Only the player is started in this desktop. The parent launcher remains
-       on the original desktop and can restore it when the player exits. */
     WaitForSingleObject(pi.hProcess,INFINITE);
-    SwitchDesktop(original);
-    CloseHandle(pi.hProcess);
-    CloseDesktop(isolated);
+    if(!SwitchDesktop(original)){
+        /* In case of failure, Ctrl+Alt+Del / sign out remains available. */
+        MessageBoxW(NULL,L"Falha ao restaurar desktop. Use Ctrl+Alt+Del e saia da sessão.",L"Focus Player",MB_ICONERROR);
+    }
+    CloseHandle(pi.hProcess);CloseDesktop(isolated);
     return 0;
 }
