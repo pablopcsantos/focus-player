@@ -19,7 +19,11 @@ from PySide6.QtWidgets import (
 
 from .icons import icon
 from .player import VLCBackend
-from .policy import FocusSession, MODES, EXIT_PHRASE, valid_exit_phrase
+from .policy import FocusSession, valid_exit_phrase
+from .i18n import (
+    DEFAULT_LANGUAGE, normalized_language, translate,
+    default_exit_phrase, is_default_exit_phrase,
+)
 from .theme import T, qss
 from .widgets import ConfirmExitDialog, SettingsDialog, GradientBackground, PillButton, Surface
 from .windows import dark_titlebar
@@ -89,10 +93,12 @@ class FocusWindow(QMainWindow):
         self._top = False
 
         self.setWindowTitle("Focus Player")
+        self.language = normalized_language(self.settings.value("language", DEFAULT_LANGUAGE))
         self.exit_phrase = self._load_exit_phrase()
+        self.backend.language = self.language
         # The launcher is a small utility, not the large video window.
-        self.setMinimumSize(590, 300)
-        self.resize(615, 316)
+        self.setMinimumSize(505, 245)
+        self.resize(535, 255)
         self._launcher_geometry = self.geometry()
 
         root = GradientBackground()
@@ -111,10 +117,10 @@ class FocusWindow(QMainWindow):
         self.pages.addWidget(self.home)
         self.pages.addWidget(self.player_page)
 
-        self._set_mode(self.settings.value("mode", "Intenso"))
         self.minutes.setValue(int(self.settings.value("minutes", 25)))
         self._nav_home()
         self._shortcuts()
+        self._retranslate_ui()
 
         asset = Path(__file__).resolve().parent / "assets" / "focus-player.ico"
         if not asset.is_file():
@@ -136,8 +142,8 @@ class FocusWindow(QMainWindow):
         self.settings_button.setObjectName("Secondary")
         self.settings_button.setFixedSize(42, 42)
         self.settings_button.setStyleSheet("QPushButton {padding: 5px;}")
-        self.settings_button.setToolTip("Configurações")
-        self.settings_button.setAccessibleName("Configurações")
+        self.settings_button.setToolTip("")
+        self.settings_button.setAccessibleName("")
         self.settings_button.clicked.connect(self._open_settings)
         top.addWidget(self.settings_button)
         outer.addLayout(top)
@@ -153,29 +159,18 @@ class FocusWindow(QMainWindow):
         file_row = QHBoxLayout(video)
         file_row.setContentsMargins(14, 8, 9, 8)
         file_row.setSpacing(10)
-        self.file_name = label("Nenhum vídeo selecionado", "Muted", True)
+        self.file_name = label("", "Muted", True)
         self.file_name.setMaximumHeight(44)
         file_row.addWidget(self.file_name, 1)
-        choose = PillButton("Abrir vídeo", glyph="folder")
-        choose.setMinimumHeight(39)
-        choose.clicked.connect(self._choose_file)
-        file_row.addWidget(choose)
+        self.choose_button = PillButton("", glyph="folder")
+        self.choose_button.setMinimumHeight(39)
+        self.choose_button.clicked.connect(self._choose_file)
+        file_row.addWidget(self.choose_button)
         form.addWidget(video)
 
-        modes = flex(8)
-        modes.addWidget(label("Modo", "Muted"))
-        self.mode_buttons = {}
-        for mode in MODES:
-            button = PillButton(mode)
-            button.setObjectName("ModeOption")
-            button.setFixedHeight(41)
-            button.clicked.connect(lambda checked=False, mode=mode: self._set_mode(mode))
-            modes.addWidget(button, 1)
-            self.mode_buttons[mode] = button
-        form.addLayout(modes)
-
         footer = flex(12)
-        footer.addWidget(label("Duração", "Muted"))
+        self.duration_label = label("", "Muted")
+        footer.addWidget(self.duration_label)
         self.minutes = QSpinBox()
         self.minutes.setRange(0, 240)
         self.minutes.setSingleStep(5)
@@ -187,7 +182,7 @@ class FocusWindow(QMainWindow):
         )
         footer.addWidget(self.minutes)
         footer.addStretch(1)
-        self.start_button = PillButton("Iniciar", glyph="play", kind="primary")
+        self.start_button = PillButton("", glyph="play", kind="primary")
         self.start_button.setFixedHeight(45)
         self.start_button.setMinimumWidth(147)
         self.start_button.clicked.connect(self._start)
@@ -199,28 +194,64 @@ class FocusWindow(QMainWindow):
         outer.addStretch(1)
         return page
 
+    def _t(self, key: str, **params) -> str:
+        return translate(self.language, key, **params)
+
     def _load_exit_phrase(self) -> str:
-        phrase = self.settings.value("exit_phrase", EXIT_PHRASE)
-        return phrase if isinstance(phrase, str) and valid_exit_phrase(phrase) else EXIT_PHRASE
+        stored = self.settings.value("exit_phrase", "")
+        if isinstance(stored, str) and valid_exit_phrase(stored) and not is_default_exit_phrase(stored):
+            return stored
+        return default_exit_phrase(self.language)
 
     def _open_settings(self):
-        """Edits are available only outside a playing session."""
+        """Idioma e frase só mudam fora da reprodução e após Salvar."""
         if self.session:
             return
-        dialog = SettingsDialog(self, phrase=self.exit_phrase)
+        dialog = SettingsDialog(self, phrase=self.exit_phrase, language=self.language)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        if not dialog.saved_phrase:
+        if dialog.saved_phrase is None or dialog.saved_language is None:
             return
-        self.settings.setValue("exit_phrase", dialog.saved_phrase)
-        self.settings.sync()
-        if self.settings.status() == QSettings.Status.NoError:
-            self.exit_phrase = dialog.saved_phrase
-            self.statusBar().showMessage("Frase de encerramento salva.", 4500)
+        self.settings.setValue("language", dialog.saved_language)
+        if is_default_exit_phrase(dialog.saved_phrase):
+            self.settings.remove("exit_phrase")
         else:
-            self.statusBar().showMessage(
-                "Não foi possível salvar a frase nas configurações.", 8500
-            )
+            self.settings.setValue("exit_phrase", dialog.saved_phrase)
+        self.settings.sync()
+        if self.settings.status() != QSettings.Status.NoError:
+            self.statusBar().showMessage(self._t("settings_error"), 8500)
+            return
+        self.language = dialog.saved_language
+        self.exit_phrase = self._load_exit_phrase()
+        self.backend.language = self.language
+        self._retranslate_ui()
+        self.statusBar().showMessage(self._t("settings_saved"), 4500)
+
+    def _retranslate_ui(self):
+        t = self._t
+        self.settings_button.setToolTip(t("settings"))
+        self.settings_button.setAccessibleName(t("settings"))
+        self.choose_button.setText(t("open_video"))
+        self.file_name.setText(self.selected_file.name if self.selected_file else t("no_video"))
+        self.duration_label.setText(t("duration"))
+        self.minutes.setSuffix(t("minutes"))
+        self.start_button.setText(t("start"))
+        self.session_caption.setText(t("in_session"))
+        if not self.selected_file:
+            self.playing_title.setText(t("video_title"))
+        self.focus_status.setText(t("focus_active"))
+        self.leave_button.setText(t("end"))
+        self.rewind.setToolTip(t("rewind_tip"))
+        self.forward.setToolTip(t("forward_tip"))
+        self.speed.setToolTip(t("speed_tip"))
+        self.mute.setToolTip(t("mute_tip"))
+        self.tracks.setText(t("tracks"))
+        self.subs.setText(t("subs"))
+        self.options.setToolTip(t("options_tip"))
+        self.shortcut_label.setText(t("shortcut_hint"))
+        self.session_info.setText(t("time_studied", time="00:00"))
+        self.pause.setText(t("pause"))
+
 
     def _player_page(self) -> QWidget:
         page = QWidget()
