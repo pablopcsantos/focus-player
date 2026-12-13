@@ -1,0 +1,26 @@
+"""Valida integridade do ZIP moderno com os componentes mínimos."""
+from pathlib import Path
+from zipfile import ZipFile
+import hashlib
+
+name = "FocusPlayer-Modern-Qt-Preview.zip"
+archive = Path("dist") / name
+assert archive.is_file() and archive.stat().st_size > 1000
+with ZipFile(archive) as bundle:
+    assert bundle.testzip() is None
+    contents = set(bundle.namelist())
+    required = {
+        "focus_modern.py", "modern/app.py", "modern/theme.py", "modern/icons.py",
+        "modern/player.py", "modern/policy.py", "modern/widgets.py",
+        "modern/assets/focus-player.ico",
+        "Iniciar-FocusPlayer-Moderno.cmd", "Compilar-EXE-Moderno.cmd",
+        "requirements.txt", "LEIA-ME-MODERNO.md",
+    }
+    assert required.issubset(contents), required - contents
+    readme = bundle.read("LEIA-ME-MODERNO.md").decode("utf-8")
+    assert "não integra o desktop Win32 separado" in readme
+    assert "Python 3.11+" in readme
+    assert b"PySide6" in bundle.read("requirements.txt")
+checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+assert (Path("dist") / "SHA256SUMS-modern.txt").read_text(encoding="utf-8").strip() == f"{checksum}  {name}"
+print("Verified", name, checksum)
