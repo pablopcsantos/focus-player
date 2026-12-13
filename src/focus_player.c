@@ -24,10 +24,14 @@
  X(void,media_player_release,(void*)) \
  X(int,media_player_get_state,(void*)) \
  X(int64_t,media_player_get_time,(void*)) \
+ X(int64_t,media_player_get_length,(void*)) \
+ X(int,media_player_is_seekable,(void*)) \
  X(void,media_player_set_time,(void*,int64_t)) \
  X(float,media_player_get_rate,(void*)) \
  X(int,media_player_set_rate,(void*,float)) \
  X(int,audio_get_volume,(void*)) \
+ X(int,audio_get_mute,(void*)) \
+ X(void,audio_set_mute,(void*,int)) \
  X(int,audio_set_volume,(void*,int)) \
  X(void,video_set_key_input,(void*,unsigned)) \
  X(void,video_set_mouse_input,(void*,unsigned))
@@ -38,14 +42,17 @@ static HMODULE vlc_dll;
 static void *vlc, *mp;
 static HWND setup,edit,screen,modebox,video_window;
 static HWND pause_btn,minus_btn,reset_btn,plus_btn,exit_btn,speed_slider;
+static HWND timeline_slider,timeline_label,volume_slider,mute_btn;
 static HWND hovered_button;
-static int rate_pct=100,slider_sync=0;
+static int rate_pct=100,slider_sync=0,timeline_sync=0,timeline_drag=0;
+static int64_t media_length=0;
 static HWND rewind_btn,vol_down_btn,vol_up_btn;
 static const float speeds[]={0.25f,0.50f,0.75f,1.0f,1.25f,1.5f,1.75f,2.0f,2.5f,3.0f,4.0f};
 static int speed_idx=3,needs_speed=0,focus_dedicated=0;
 static WCHAR focus_file[MAX_PATH];
 enum { ID_PAUSE=101,ID_SLOWER=102,ID_RATE=103,ID_FASTER=104,ID_EXIT=105,
-       ID_REWIND=106,ID_VOL_DOWN=107,ID_VOL_UP=108,ID_RATE_SLIDER=109 };
+       ID_REWIND=106,ID_VOL_DOWN=107,ID_VOL_UP=108,ID_RATE_SLIDER=109,
+       ID_TIMELINE=110,ID_VOLUME=111,ID_MUTE=112 };
 static int mode,paused,interruptions,lost_focus,overlay_mode;
 static int64_t limit,watched,maxpos,waited;
 static ULONGLONG last;
@@ -154,6 +161,7 @@ static void finish(const WCHAR *msg){
         DestroyWindow(screen);screen=NULL;video_window=NULL;
         pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
         rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
+        timeline_slider=timeline_label=volume_slider=mute_btn=NULL;
         hovered_button=NULL;}
     overlay_mode=0;
     if(!focus_dedicated)ShowWindow(setup,SW_SHOW);
@@ -344,6 +352,65 @@ static LRESULT draw_button(const DRAWITEMSTRUCT *d){
     }
     return TRUE;
 }
+static void update_timeline_label(int64_t elapsed,int64_t total){
+    if(!timeline_label)return;
+    if(elapsed<0)elapsed=0;if(total<0)total=0;
+    int64_t es=elapsed/1000,ts=total/1000;
+    WCHAR txt[80];
+    if(ts>=3600){
+        swprintf(txt,80,L"%02lld:%02lld:%02lld / %02lld:%02lld:%02lld",
+            (long long)(es/3600),(long long)((es/60)%60),(long long)(es%60),
+            (long long)(ts/3600),(long long)((ts/60)%60),(long long)(ts%60));
+    }else{
+        swprintf(txt,80,L"%02lld:%02lld / %02lld:%02lld",
+            (long long)(es/60),(long long)(es%60),
+            (long long)(ts/60),(long long)(ts%60));
+    }
+    WCHAR old[80];GetWindowTextW(timeline_label,old,80);
+    if(wcscmp(old,txt)!=0)SetWindowTextW(timeline_label,txt);
+}
+static void update_playback_controls(void){
+    if(!mp)return;
+    media_length=v_media_player_get_length(mp);
+    if(media_length<0)media_length=0;
+    int64_t now=v_media_player_get_time(mp);if(now<0)now=0;
+    update_timeline_label(now,media_length);
+    if(timeline_slider&&!timeline_drag){
+        int pos=(media_length>0)?(int)(now*10000/media_length):0;
+        if(pos<0)pos=0;if(pos>10000)pos=10000;
+        timeline_sync=1;
+        SendMessageW(timeline_slider,TBM_SETPOS,TRUE,pos);
+        timeline_sync=0;
+    }
+    if(timeline_slider)EnableWindow(timeline_slider,media_length>0&&v_media_player_is_seekable(mp));
+    if(volume_slider){
+        int vol=v_audio_get_volume(mp);
+        if(vol>=0){
+            int current=(int)SendMessageW(volume_slider,TBM_GETPOS,0,0);
+            if(current!=vol){
+                timeline_sync=1;
+                SendMessageW(volume_slider,TBM_SETPOS,TRUE,vol);
+                timeline_sync=0;
+            }
+        }
+    }
+    if(mute_btn)SetWindowTextW(mute_btn,v_audio_get_mute(mp)?L"MUDO":L"ÁUDIO");
+}
+static void seek_to_slider(void){
+    if(!mp||!timeline_slider)return;
+    int64_t len=v_media_player_get_length(mp);
+    if(len<=0||!v_media_player_is_seekable(mp))return;
+    int target=(int)SendMessageW(timeline_slider,TBM_GETPOS,0,0);
+    if(target<0)target=0;if(target>10000)target=10000;
+    int64_t target_ms=(int64_t)target*len/10000;
+    /* In focus modes, user may review earlier content but not skip
+       unwatched video; Normal permits unconstrained seeking. */
+    if(mode!=0&&target_ms>maxpos)target_ms=maxpos;
+    if(target_ms<0)target_ms=0;
+    v_media_player_set_time(mp,target_ms);
+    timeline_drag=0;
+    update_playback_controls();
+}
 static void tick(void){
     if(!mp)return;
     ULONGLONG now=GetTickCount64();int64_t dt=(int64_t)(now-last);last=now;
@@ -361,6 +428,7 @@ static void tick(void){
     if(limit&&watched>=limit&&!overlay_mode){
         finish(L"Sessão de foco concluída.");return;
     }
+    update_playback_controls();
     InvalidateRect(screen,NULL,FALSE);
 }
 static void key(WPARAM v){
@@ -376,8 +444,8 @@ static void key(WPARAM v){
     }
     if(v==VK_LEFT)v_media_player_set_time(mp,t>10000?t-10000:0);
     if(v==VK_RIGHT)v_media_player_set_time(mp,mode==0?t+10000:(t+10000<maxpos?t+10000:maxpos));
-    if(v==VK_UP)v_audio_set_volume(mp,v_audio_get_volume(mp)+5);
-    if(v==VK_DOWN)v_audio_set_volume(mp,v_audio_get_volume(mp)-5);
+    if(v==VK_UP){int volume=v_audio_get_volume(mp);if(volume>=0)v_audio_set_volume(mp,volume+5);}
+    if(v==VK_DOWN){int volume=v_audio_get_volume(mp);if(volume>=0)v_audio_set_volume(mp,volume-5);}
     if(v==VK_OEM_PLUS){
         if(GetKeyState(VK_SHIFT)&0x8000)change_speed(1);
         else set_rate_percent(100,0); /* VLC: '=' restores 1x */
@@ -389,13 +457,16 @@ static void key(WPARAM v){
 static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_TIMER){tick();return 0;}
     if(m==WM_DRAWITEM)return draw_button((const DRAWITEMSTRUCT*)l);
-    if(m==WM_CTLCOLORSTATIC&&speed_slider&&(HWND)l==speed_slider){
+    if(m==WM_CTLCOLORSTATIC &&
+       (l==(LPARAM)speed_slider||l==(LPARAM)timeline_slider||l==(LPARAM)volume_slider)){
         SetBkColor((HDC)w,RGB(15,23,42));
         return (LRESULT)setup_brush;
     }
-    if(m==WM_NOTIFY&&speed_slider){
+    if(m==WM_NOTIFY&&(speed_slider||timeline_slider||volume_slider)){
         LPNMHDR notification=(LPNMHDR)l;
-        if(notification->hwndFrom==speed_slider&&notification->code==NM_CUSTOMDRAW){
+        if((notification->hwndFrom==speed_slider||
+            notification->hwndFrom==timeline_slider||
+            notification->hwndFrom==volume_slider)&&notification->code==NM_CUSTOMDRAW){
             LPNMCUSTOMDRAW draw=(LPNMCUSTOMDRAW)l;
             if(draw->dwDrawStage==CDDS_PREPAINT)return CDRF_NOTIFYITEMDRAW;
             if(draw->dwDrawStage==CDDS_ITEMPREPAINT&&draw->dwItemSpec==TBCD_CHANNEL){
@@ -406,7 +477,10 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
                 RoundRect(dc,r.left,r.top,r.right,r.bottom,8,8);
                 SelectObject(dc,oldb);SelectObject(dc,oldp);
                 DeleteObject(base);DeleteObject(outline);
-                int pct=(int)SendMessageW(speed_slider,TBM_GETPOS,0,0);
+                HWND bar=notification->hwndFrom;
+                int pct=(int)SendMessageW(bar,TBM_GETPOS,0,0);
+                int maximum=(int)SendMessageW(bar,TBM_GETRANGEMAX,0,0);
+                if(maximum>0)pct=MulDiv(pct,100,maximum);else pct=0;
                 RECT filled=r;
                 filled.right=filled.left+MulDiv((r.right-r.left),pct,100);
                 HBRUSH accent=CreateSolidBrush(RGB(45,212,191));
@@ -425,19 +499,49 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             }
         }
     }
-    if(m==WM_HSCROLL&&speed_slider&&(HWND)l==speed_slider){
-        if(!slider_sync){
-            int pos=(int)SendMessageW(speed_slider,TBM_GETPOS,0,0);
-            set_rate_percent(speed_from_slider(pos),1);
+    if(m==WM_HSCROLL){
+        if(speed_slider&&(HWND)l==speed_slider){
+            if(!slider_sync){
+                int pos=(int)SendMessageW(speed_slider,TBM_GETPOS,0,0);
+                set_rate_percent(speed_from_slider(pos),1);
+            }
+            return 0;
         }
-        return 0;
+        if(timeline_slider&&(HWND)l==timeline_slider){
+            if(timeline_sync)return 0;
+            int code=LOWORD(w);
+            if(code==TB_THUMBTRACK){
+                timeline_drag=1;
+                if(media_length>0){
+                    int pos=(int)SendMessageW(timeline_slider,TBM_GETPOS,0,0);
+                    update_timeline_label((int64_t)pos*media_length/10000,media_length);
+                }
+            }else if(code==TB_ENDTRACK||code==TB_THUMBPOSITION||
+                     code==TB_LINEDOWN||code==TB_LINEUP||
+                     code==TB_PAGEDOWN||code==TB_PAGEUP){
+                seek_to_slider();
+            }
+            return 0;
+        }
+        if(volume_slider&&(HWND)l==volume_slider){
+            if(!timeline_sync){
+                int value=(int)SendMessageW(volume_slider,TBM_GETPOS,0,0);
+                v_audio_set_volume(mp,value);
+                if(value>0&&v_audio_get_mute(mp))v_audio_set_mute(mp,0);
+                if(mute_btn)SetWindowTextW(mute_btn,value==0?L"MUDO":L"ÁUDIO");
+            }
+            return 0;
+        }
     }
     if(m==WM_COMMAND&&mp&&HIWORD(w)==BN_CLICKED){
         switch(LOWORD(w)){
             case ID_PAUSE:key(VK_SPACE);break;
             case ID_REWIND:key(VK_LEFT);break;
-            case ID_VOL_DOWN:key(VK_DOWN);break;
-            case ID_VOL_UP:key(VK_UP);break;
+            case ID_VOL_DOWN:key(VK_DOWN);update_playback_controls();break;
+            case ID_VOL_UP:key(VK_UP);update_playback_controls();break;
+            case ID_MUTE:
+                v_audio_set_mute(mp,!v_audio_get_mute(mp));
+                update_playback_controls();break;
             case ID_SLOWER:change_speed(-1);break;
             case ID_RATE:show_speed_menu();break;
             case ID_FASTER:change_speed(1);break;
@@ -454,7 +558,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     if(m==WM_GETMINMAXINFO){
         MINMAXINFO *info=(MINMAXINFO*)l;
-        info->ptMinTrackSize.x=1040;info->ptMinTrackSize.y=390;
+        info->ptMinTrackSize.x=1050;info->ptMinTrackSize.y=430;
         return 0;
     }
     if(m==WM_ACTIVATEAPP){
@@ -480,18 +584,25 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     if(m==WM_SIZE&&video_window){
         RECT r;GetClientRect(h,&r);
-        MoveWindow(video_window,0,0,r.right,r.bottom>142?r.bottom-142:r.bottom,TRUE);
+        int bottom=r.bottom,right=r.right;
+        MoveWindow(video_window,0,0,right,bottom>188?bottom-188:bottom,TRUE);
         if(pause_btn){
-            int y=r.bottom-57;
-            MoveWindow(rewind_btn,22,y,90,40,TRUE);
-            MoveWindow(pause_btn,120,y,113,40,TRUE);
-            MoveWindow(minus_btn,247,y,45,40,TRUE);
-            MoveWindow(speed_slider,296,y+6,170,30,TRUE);
-            MoveWindow(reset_btn,471,y,96,40,TRUE);
-            MoveWindow(plus_btn,575,y,45,40,TRUE);
-            MoveWindow(vol_down_btn,634,y,78,40,TRUE);
-            MoveWindow(vol_up_btn,719,y,78,40,TRUE);
-            MoveWindow(exit_btn,r.right-184,y,162,40,TRUE);
+            int y=bottom-57;
+            MoveWindow(rewind_btn,18,y,79,40,TRUE);
+            MoveWindow(pause_btn,104,y,109,40,TRUE);
+            MoveWindow(minus_btn,222,y,42,40,TRUE);
+            MoveWindow(speed_slider,271,y+5,157,30,TRUE);
+            MoveWindow(reset_btn,434,y,96,40,TRUE);
+            MoveWindow(plus_btn,536,y,42,40,TRUE);
+            MoveWindow(mute_btn,592,y,68,40,TRUE);
+            MoveWindow(volume_slider,670,y+5,135,30,TRUE);
+            MoveWindow(exit_btn,right-193,y,172,40,TRUE);
+            /* Legacy volume +/- buttons: keyboard arrows/volume slider
+               replace them in the compact control bar. */
+            ShowWindow(vol_down_btn,SW_HIDE);
+            ShowWindow(vol_up_btn,SW_HIDE);
+            if(timeline_slider)MoveWindow(timeline_slider,20,bottom-124,right-208,34,TRUE);
+            if(timeline_label)MoveWindow(timeline_label,right-184,bottom-123,173,32,TRUE);
         }
         return 0;
     }
@@ -515,14 +626,15 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     if(m==WM_PAINT){
         PAINTSTRUCT p;HDC dc=BeginPaint(h,&p);WCHAR s[256];RECT rc;
-        GetClientRect(h,&rc);RECT bar={0,rc.bottom-142,rc.right,rc.bottom};
+        GetClientRect(h,&rc);RECT bar={0,rc.bottom-188,rc.right,rc.bottom};
         HBRUSH panel=CreateSolidBrush(RGB(15,23,42));FillRect(dc,&bar,panel);DeleteObject(panel);
-        RECT track={22,rc.bottom-135,rc.right-22,rc.bottom-129};
+        RECT track={22,rc.bottom-186,rc.right-22,rc.bottom-181};
         HBRUSH trackbrush=CreateSolidBrush(RGB(55,65,81));FillRect(dc,&track,trackbrush);DeleteObject(trackbrush);
         if(limit>0){RECT progress=track;int pct=(int)(watched*100/limit);if(pct>100)pct=100;
             progress.right=progress.left+MulDiv(progress.right-progress.left,pct,100);
             HBRUSH accent=CreateSolidBrush(RGB(45,212,191));FillRect(dc,&progress,accent);DeleteObject(accent);}
-        bar.top+=23;bar.bottom=rc.bottom-66;
+        bar.top=rc.bottom-172;bar.bottom=rc.bottom-135;
+        bar.left=22;bar.right=rc.right-22;
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(230,230,230));
         int64_t left=limit&&watched<limit?(limit-watched)/1000:0;
         if(overlay_mode&&limit&&watched>=limit)
@@ -569,6 +681,8 @@ static void start(void){
     limit=mode==0?0:minutes*60000LL;
     watched=maxpos=waited=0;interruptions=paused=lost_focus=0;
     needs_speed=1;pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
+    timeline_slider=timeline_label=volume_slider=mute_btn=NULL;
+    media_length=0;timeline_sync=timeline_drag=0;
     rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
     int vx=GetSystemMetrics(SM_XVIRTUALSCREEN),vy=GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vw=GetSystemMetrics(SM_CXVIRTUALSCREEN),vh=GetSystemMetrics(SM_CYVIRTUALSCREEN);
@@ -585,7 +699,7 @@ static void start(void){
         return;
     }
     video_window=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_DISABLED|SS_BLACKRECT,
-        0,0,vw,vh-142,screen,NULL,NULL,NULL);
+        0,0,vw,vh-188,screen,NULL,NULL,NULL);
     pause_btn=CreateWindowExW(0,L"BUTTON",L"PAUSAR",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,20,vh-55,108,37,screen,(HMENU)(INT_PTR)ID_PAUSE,NULL,NULL);
     minus_btn=CreateWindowExW(0,L"BUTTON",L"\\x2212",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
          247,vh-57,45,40,screen,(HMENU)(INT_PTR)ID_SLOWER,NULL,NULL);
@@ -609,9 +723,31 @@ static void start(void){
         634,vh-57,78,40,screen,(HMENU)(INT_PTR)ID_VOL_DOWN,NULL,NULL);
     vol_up_btn=CreateWindowExW(0,L"BUTTON",L"VOL +",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
         719,vh-57,78,40,screen,(HMENU)(INT_PTR)ID_VOL_UP,NULL,NULL);
+    timeline_slider=CreateWindowExW(0,TRACKBAR_CLASSW,L"Posição do vídeo",
+        WS_CHILD|WS_VISIBLE|WS_TABSTOP|TBS_HORZ|TBS_NOTICKS,
+        20,vh-124,vw-208,34,screen,(HMENU)(INT_PTR)ID_TIMELINE,NULL,NULL);
+    if(timeline_slider){
+        SendMessageW(timeline_slider,TBM_SETRANGE,TRUE,MAKELONG(0,10000));
+        SendMessageW(timeline_slider,TBM_SETPOS,TRUE,0);
+        EnableWindow(timeline_slider,FALSE);
+    }
+    timeline_label=CreateWindowExW(0,L"STATIC",L"00:00 / --:--",
+        WS_CHILD|WS_VISIBLE|SS_CENTER|SS_CENTERIMAGE,
+        vw-184,vh-123,173,32,screen,NULL,NULL,NULL);
+    if(timeline_label)SendMessageW(timeline_label,WM_SETFONT,(WPARAM)detail_font,TRUE);
+    mute_btn=CreateWindowExW(0,L"BUTTON",L"ÁUDIO",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
+        592,vh-57,68,40,screen,(HMENU)(INT_PTR)ID_MUTE,NULL,NULL);
+    volume_slider=CreateWindowExW(0,TRACKBAR_CLASSW,L"Volume",
+        WS_CHILD|WS_VISIBLE|WS_TABSTOP|TBS_HORZ|TBS_NOTICKS,
+        670,vh-52,135,30,screen,(HMENU)(INT_PTR)ID_VOLUME,NULL,NULL);
+    if(volume_slider){
+        SendMessageW(volume_slider,TBM_SETRANGE,TRUE,MAKELONG(0,200));
+        int volume=v_audio_get_volume(mp);
+        SendMessageW(volume_slider,TBM_SETPOS,TRUE,volume>=0?volume:100);
+    }
     HWND controls[]={rewind_btn,pause_btn,minus_btn,reset_btn,plus_btn,
-                     vol_down_btn,vol_up_btn,exit_btn};
-    for(int i=0;i<8;i++)style_button(controls[i]);
+                     vol_down_btn,vol_up_btn,mute_btn,exit_btn};
+    for(int i=0;i<9;i++)style_button(controls[i]);
     refresh_speed();SendMessageW(screen,WM_SIZE,0,0);
     ShowWindow(setup,SW_HIDE);SetFocus(screen);
     v_media_player_set_hwnd(mp,video_window);
