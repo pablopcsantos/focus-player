@@ -143,7 +143,8 @@ static void finish(const WCHAR *msg){
     if(mp){v_media_player_stop(mp);v_media_player_release(mp);mp=NULL;}
     if(screen){DestroyWindow(screen);screen=NULL;video_window=NULL;
         pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
-        rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;}
+        rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
+        hovered_button=NULL;}
     if(!focus_dedicated)ShowWindow(setup,SW_SHOW);
     WCHAR summary[512];
     swprintf(summary,512,L"%ls\n\nTempo assistido: %lld min %02lld s\nInterrupções: %d",msg,(long long)(watched/60000),(long long)((watched/1000)%60),interruptions);
@@ -213,6 +214,64 @@ static void show_speed_menu(void){
     else if(picked>=620&&picked<620+(int)(sizeof(speeds)/sizeof(speeds[0])))
         set_rate_percent((int)(speeds[picked-620]*100.0f+0.5f),0);
 }
+static HWND hovered_button;
+static COLORREF tone(COLORREF color,int d){
+    int r=(int)GetRValue(color)+d,g=(int)GetGValue(color)+d,b=(int)GetBValue(color)+d;
+    if(r<0)r=0;if(g<0)g=0;if(b<0)b=0;
+    if(r>255)r=255;if(g>255)g=255;if(b>255)b=255;
+    return RGB(r,g,b);
+}
+static void paint_pill(HDC dc,RECT rect,COLORREF top,COLORREF bottom,
+                       COLORREF outline,int radius){
+    HRGN clip=CreateRoundRectRgn(rect.left,rect.top,rect.right,rect.bottom,radius,radius);
+    if(clip){
+        int saved=SaveDC(dc);
+        SelectClipRgn(dc,clip);
+        TRIVERTEX vertices[2]={{0}};
+        vertices[0].x=rect.left;vertices[0].y=rect.top;
+        vertices[0].Red=(USHORT)(GetRValue(top)<<8);
+        vertices[0].Green=(USHORT)(GetGValue(top)<<8);
+        vertices[0].Blue=(USHORT)(GetBValue(top)<<8);
+        vertices[1].x=rect.right;vertices[1].y=rect.bottom;
+        vertices[1].Red=(USHORT)(GetRValue(bottom)<<8);
+        vertices[1].Green=(USHORT)(GetGValue(bottom)<<8);
+        vertices[1].Blue=(USHORT)(GetBValue(bottom)<<8);
+        GRADIENT_RECT gradient={0,1};
+        if(!GradientFill(dc,vertices,2,&gradient,1,GRADIENT_FILL_RECT_V)){
+            HBRUSH fallback=CreateSolidBrush(top);
+            FillRect(dc,&rect,fallback);DeleteObject(fallback);
+        }
+        RestoreDC(dc,saved);
+        DeleteObject(clip);
+    }
+    HPEN pen=CreatePen(PS_SOLID,1,outline);
+    HGDIOBJ oldpen=SelectObject(dc,pen);
+    HGDIOBJ oldbrush=SelectObject(dc,GetStockObject(NULL_BRUSH));
+    RoundRect(dc,rect.left,rect.top,rect.right,rect.bottom,radius,radius);
+    SelectObject(dc,oldbrush);SelectObject(dc,oldpen);DeleteObject(pen);
+}
+static LRESULT CALLBACK focus_button_subclass(HWND h,UINT m,WPARAM w,LPARAM l,
+                                              UINT_PTR id,DWORD_PTR value){
+    (void)value;
+    if(m==WM_MOUSEMOVE && hovered_button!=h){
+        HWND previous=hovered_button;
+        hovered_button=h;
+        TRACKMOUSEEVENT event={sizeof(event),TME_LEAVE,h,0};
+        TrackMouseEvent(&event);
+        if(previous&&IsWindow(previous))InvalidateRect(previous,NULL,FALSE);
+        InvalidateRect(h,NULL,FALSE);
+    }else if(m==WM_MOUSELEAVE){
+        if(hovered_button==h)hovered_button=NULL;
+        InvalidateRect(h,NULL,FALSE);
+    }else if(m==WM_NCDESTROY){
+        if(hovered_button==h)hovered_button=NULL;
+        RemoveWindowSubclass(h,focus_button_subclass,id);
+    }
+    return DefSubclassProc(h,m,w,l);
+}
+static void style_button(HWND h){
+    if(h)SetWindowSubclass(h,focus_button_subclass,1,0);
+}
 static LRESULT draw_mode_card(const DRAWITEMSTRUCT *d){
     HDC dc=d->hDC;RECT r=d->rcItem;
     int item=(int)d->CtlID-ID_MODE_BASE;
@@ -221,11 +280,10 @@ static LRESULT draw_mode_card(const DRAWITEMSTRUCT *d){
     COLORREF fill=selected?RGB(22,68,80):RGB(29,42,62);
     COLORREF border=selected?RGB(47,214,193):RGB(51,68,92);
     if(d->itemState&ODS_SELECTED)fill=RGB(37,83,94);
-    HBRUSH brush=CreateSolidBrush(fill);
-    HPEN pen=CreatePen(PS_SOLID,selected?2:1,border);
-    HGDIOBJ oldb=SelectObject(dc,brush),oldp=SelectObject(dc,pen);
-    RoundRect(dc,r.left+2,r.top+2,r.right-2,r.bottom-2,18,18);
-    SelectObject(dc,oldb);SelectObject(dc,oldp);DeleteObject(brush);DeleteObject(pen);
+    if(hovered_button==d->hwndItem){fill=tone(fill,17);border=tone(border,25);}
+    if(d->itemState&ODS_DISABLED){fill=RGB(35,41,55);border=RGB(49,60,73);}
+    RECT face={r.left+2,r.top+2,r.right-2,r.bottom-2};
+    paint_pill(dc,face,tone(fill,8),tone(fill,-9),border,18);
     RECT title={r.left+19,r.top+19,r.right-30,r.top+50};
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(244,251,255));
     HGDIOBJ font=SelectObject(dc,setup_font);
@@ -242,26 +300,34 @@ static LRESULT draw_mode_card(const DRAWITEMSTRUCT *d){
     return TRUE;
 }
 static LRESULT draw_button(const DRAWITEMSTRUCT *d){
-    if((int)d->CtlID>=ID_MODE_BASE&&(int)d->CtlID<ID_MODE_BASE+4)return draw_mode_card(d);
-    RECT r=d->rcItem;HDC dc=d->hDC;COLORREF c;
-    if(d->CtlID==1||d->CtlID==ID_PAUSE)c=RGB(16,163,151);
-    else if(d->CtlID==ID_EXIT)c=RGB(98,52,69);
-    else c=RGB(34,49,70);
+    if((int)d->CtlID>=ID_MODE_BASE&&(int)d->CtlID<ID_MODE_BASE+4)
+        return draw_mode_card(d);
+    RECT r=d->rcItem;HDC dc=d->hDC;
+    BOOL disabled=(d->itemState&ODS_DISABLED)!=0||!IsWindowEnabled(d->hwndItem);
+    BOOL hovered=(hovered_button==d->hwndItem);
+    COLORREF c;
+    if(d->CtlID==1||d->CtlID==ID_PAUSE)c=RGB(18,158,148);
+    else if(d->CtlID==ID_EXIT)c=RGB(117,57,77);
+    else c=RGB(37,54,79);
     if(d->CtlID>=ID_QUICK_BASE&&d->CtlID<ID_QUICK_BASE+4){
-        WCHAR val[16];GetWindowTextW(edit,val,16);
-        if(_wtoi(val)==quick_values[d->CtlID-ID_QUICK_BASE])c=RGB(30,99,109);
+        WCHAR value[16];GetWindowTextW(edit,value,16);
+        if(_wtoi(value)==quick_values[d->CtlID-ID_QUICK_BASE])c=RGB(28,113,114);
     }
-    if(d->itemState&ODS_SELECTED)c=RGB(40,105,114);
-    HBRUSH b=CreateSolidBrush(c);HPEN pen=CreatePen(PS_SOLID,1,RGB(66,92,118));
-    HGDIOBJ ob=SelectObject(dc,b),op=SelectObject(dc,pen);
-    RoundRect(dc,r.left,r.top,r.right,r.bottom,12,12);
-    SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(b);DeleteObject(pen);
+    if(disabled)c=RGB(43,53,69);
+    else if(d->itemState&ODS_SELECTED)c=tone(c,-27);
+    else if(hovered)c=tone(c,24);
+    RECT face={r.left+1,r.top+1,r.right-1,r.bottom-1};
+    COLORREF edge=disabled?RGB(59,69,82):(hovered?RGB(82,217,197):RGB(73,94,119));
+    paint_pill(dc,face,tone(c,13),tone(c,-13),edge,15);
     WCHAR label[120];GetWindowTextW(d->hwndItem,label,120);
-    SetTextColor(dc,RGB(248,251,255));SetBkMode(dc,TRANSPARENT);
-    HFONT font=(HFONT)SelectObject(dc,setup_font);
+    SetTextColor(dc,disabled?RGB(145,157,169):RGB(249,253,255));
+    SetBkMode(dc,TRANSPARENT);
+    HFONT previous=(HFONT)SelectObject(dc,setup_font);
     DrawTextW(dc,label,-1,&r,DT_SINGLELINE|DT_VCENTER|DT_CENTER);
-    SelectObject(dc,font);
-    if(d->itemState&ODS_FOCUS){RECT focus=r;InflateRect(&focus,-6,-6);DrawFocusRect(dc,&focus);}
+    SelectObject(dc,previous);
+    if(d->itemState&ODS_FOCUS){
+        RECT focus=r;InflateRect(&focus,-6,-6);DrawFocusRect(dc,&focus);
+    }
     return TRUE;
 }
 static void tick(void){
@@ -429,6 +495,9 @@ static void start(void){
         634,vh-57,78,40,screen,(HMENU)(INT_PTR)ID_VOL_DOWN,NULL,NULL);
     vol_up_btn=CreateWindowExW(0,L"BUTTON",L"VOL +",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
         719,vh-57,78,40,screen,(HMENU)(INT_PTR)ID_VOL_UP,NULL,NULL);
+    HWND controls[]={rewind_btn,pause_btn,minus_btn,reset_btn,plus_btn,
+                     vol_down_btn,vol_up_btn,exit_btn};
+    for(int i=0;i<8;i++)style_button(controls[i]);
     refresh_speed();SendMessageW(screen,WM_SIZE,0,0);
     ShowWindow(setup,SW_HIDE);SetFocus(screen);
     v_media_player_set_hwnd(mp,video_window);
@@ -548,6 +617,7 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
         int col=k%2,row=k/2;
         mode_cards[k]=CreateWindowExW(0,L"BUTTON",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
             S(48+col*271),S(226+row*123),S(252),S(109),setup,(HMENU)(INT_PTR)(ID_MODE_BASE+k),i,NULL);
+        style_button(mode_cards[k]);
     }
     edit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"25",
         WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_NUMBER,
@@ -559,10 +629,12 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
         quick_buttons[k]=CreateWindowExW(0,L"BUTTON",t,
             WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
             S(648+k*61),S(341),S(56),S(39),setup,(HMENU)(INT_PTR)(ID_QUICK_BASE+k),i,NULL);
+        style_button(quick_buttons[k]);
     }
     HWND button=CreateWindowExW(0,L"BUTTON",focus_dedicated?L"INICIAR SESSÃO":L"ESCOLHER VÍDEO E INICIAR",
         WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON|BS_OWNERDRAW,
         S(647),S(411),S(242),S(61),setup,(HMENU)(INT_PTR)1,i,NULL);
+    style_button(button);
     note_label=CreateWindowExW(0,L"STATIC",focus_dedicated?
         L"AMBIENTE DEDICADO\nO vídeo já foi selecionado.\nEsc: saída com confirmação.":
         L"MODO FOCADO\nUse o segundo executável para\nseparar as janelas do Windows.",
