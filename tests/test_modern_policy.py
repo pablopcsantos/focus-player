@@ -102,7 +102,7 @@ class ModernDesignTests(unittest.TestCase):
         src = Path("modern/app.py").read_text(encoding="utf-8")
         self.assertIn('"Escape", self._request_exit', src)
         self.assertIn('Ctrl+Alt+Del', Path("modern/README.md").read_text(encoding="utf-8"))
-        self.assertIn("ConfirmExitDialog(self)", src)
+        self.assertIn("ConfirmExitDialog(self, phrase=current_session.exit_phrase)", src)
         self.assertIn("QShortcut", src)
         self.assertIn('self.settings.setValue("exit_phrase", dialog.saved_phrase)', src)
         self.assertIn("FocusSession(self.selected_mode, self.minutes.value(), self.exit_phrase)", src)
