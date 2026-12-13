@@ -32,3 +32,9 @@ assert "EnforcementMode','AuditOnly" in audit
 assert "Get-LocalGroupMember" in audit and "Get-LocalUser" in audit
 assert "Set-AppLockerPolicy -XMLPolicy" not in audit  # never enforce in this phase
 print("Focus UI, recovery and audit-only policy checks passed")
+
+# Dedicated launch must fail closed rather than silently discard Job Object
+assert "Continue without job confinement" not in launcher
+assert "if(!AssignProcessToJobObject(job,pi.hProcess))" in launcher
+assert launcher.index("if(!AssignProcessToJobObject") < launcher.index("ResumeThread(pi.hThread)")
+assert "O modo dedicado foi cancelado" in launcher
