@@ -600,7 +600,6 @@ class FocusWindow(QMainWindow):
         if not self.session:
             return
         target = self._history_file()
-        target.parent.mkdir(parents=True, exist_ok=True)
         record = {
             "date": datetime.now().isoformat(timespec="seconds"),
             "video": self.selected_file.name if self.selected_file else "",
@@ -610,6 +609,7 @@ class FocusWindow(QMainWindow):
             "result": result,
         }
         try:
+            target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("a", encoding="utf-8") as output:
                 output.write(json.dumps(record, ensure_ascii=False) + "\n")
         except OSError:

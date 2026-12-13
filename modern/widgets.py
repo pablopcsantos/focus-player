@@ -1,5 +1,5 @@
 """Componentes reutilizáveis para a interface Qt escura."""
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QRadialGradient
 from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
@@ -65,6 +65,8 @@ class Surface(QFrame):
 
 class ManualTextEdit(QPlainTextEdit):
     """Permite entrada manual, mas rejeita paste/drop/clipboard comuns."""
+    submit_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAcceptDrops(False)
@@ -78,6 +80,10 @@ class ManualTextEdit(QPlainTextEdit):
         return False
 
     def keyPressEvent(self, event) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.submit_requested.emit()
+            event.accept()
+            return
         if event.matches(QKeySequence.StandardKey.Paste):
             event.accept()
             return
@@ -128,6 +134,7 @@ class ConfirmExitDialog(QDialog):
         self.typed = ManualTextEdit()
         self.typed.setFixedHeight(88)
         self.typed.textChanged.connect(self._validate)
+        self.typed.submit_requested.connect(self._accept_validated)
         root.addWidget(self.typed)
         self.status = QLabel("Digite a frase exatamente, incluindo acentos e pontuação.")
         self.status.setObjectName("Tiny")
