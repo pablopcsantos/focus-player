@@ -19,7 +19,7 @@ Os executáveis são compilados para x64 pelo GitLab CI usando MinGW-w64. O arqu
 - Painel de preparação redesenhado com cartões para os quatro níveis, seleção visual, durações rápidas de 15/25/45/60 minutos e entrada manual.
 - Interface escura com identidade visual e ícone próprio (ICO multirresolução embutido no EXE e arquivo SVG de referência).
 - Sessões de 0 (até o fim do vídeo) a 240 minutos; configuração lembrada por usuário.
-- Quatro modos: Normal, Leve, Moderado e Intenso. No desktop dedicado, o modo Intenso é utilizado por padrão e a opção de trocar fica desabilitada.
+- Quatro modos: Normal, Leve, Moderado e **Intenso (tela cheia sempre no topo)**. No desktop dedicado, o modo Intenso é utilizado por padrão e a opção de trocar fica desabilitada. No modo Intenso, o vídeo continua até terminar; a duração em minutos funciona como **meta**, não como encerramento antecipado.
 - Botões visíveis para pausar/retomar, diminuir/aumentar a velocidade e restaurar 1x.
 - Velocidades 0,25x, 0,50x, 0,75x, 1,00x, 1,25x, 1,50x, 1,75x, 2,00x, 2,50x, 3,00x e 4,00x, conforme suporte da mídia e libVLC.
 - Atalhos: Espaço pausa, `+`/`-` alteram velocidade, setas ↑/↓ volume, ←/→ saltam 10s (avanço limitado conforme modo), Esc pede confirmação para encerrar.
@@ -78,3 +78,11 @@ Os controles são botões com gradientes, cantos arredondados, realce ao passar 
 ### Restrições no Windows 11 Home — resultado do diagnóstico
 
 O relatório recebido confirmou **Windows CoreSingleLanguage 26H2, AppIDSvc parado (início manual), cmdlets AppLocker indisponíveis, CiTool presente e logs AppLocker habilitados**. Isso **não confirma capacidade de aplicar/reverter regras por usuário**, por isso o player não ativa políticas automaticamente. No pacote estão o diagnóstico e uma nova verificação **somente leitura** das políticas existentes. Consulte `Ferramentas/DIAGNOSTICO-WINDOWS-11-HOME.md`. A restrição efetiva de todos os aplicativos permanece **pendente de um mecanismo gerenciado e testado em conta dedicada**.
+
+## Sobreposição sempre visível — Windows Home
+
+No modo **Intenso** (também ativado automaticamente pelo `FocusPlayer-Foco.exe`), a janela de reprodução cobre toda a área virtual de monitores, sem bordas e com prioridade `WS_EX_TOPMOST`. O `SetWindowPos(HWND_TOPMOST)` confirma a prioridade. A janela pode permanecer acima de **aplicativos comuns**, mesmo quando eles recebem foco. A aplicação acompanha uma mudança de resolução/displays e remove `HWND_TOPMOST` ao terminar ou encerrar o vídeo.
+
+O vídeo segue até seu fim normal, independentemente de atingir a meta de minutos configurada. **Esc**, fechar a janela e o botão **Encerrar** continuam disponíveis mediante confirmação, para evitar que uma falha de mídia ou necessidade urgente prenda a sessão. Falha de reprodução ou espera superior a 30 segundos também encerra a janela. O Windows conserva mecanismos como **Ctrl+Alt+Del**, e outras janelas topmost podem aparecer acima. Isso **não** é controle de execução de processos, bloqueio inviolável, nem alteração de políticas do Windows.
+
+A implementação exige validação manual no Windows 11 Home, especialmente com Alt+Tab, teclas Win, gerenciador de tarefas, múltiplos monitores, suspensão/retorno e encerramento do player.

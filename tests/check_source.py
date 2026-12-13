@@ -1,6 +1,8 @@
 from pathlib import Path
 s = Path("src/focus_player.c").read_text(encoding="utf-8")
-for forbidden in ("WH_KEYBOARD_LL", "SetWindowsHookEx", "BlockInput(", "HWND_TOPMOST", "SetForegroundWindow("):
+# Win32 TOPMOST is now intentionally allowed only for the voluntary Intenso
+# overlay. Global keyboard hooks, BlockInput and forced foreground remain banned.
+for forbidden in ("WH_KEYBOARD_LL", "SetWindowsHookEx", "BlockInput(", "SetForegroundWindow("):
     assert forbidden not in s, f"Prohibited global blocking: {forbidden}"
 for required in ("libvlc_", "WM_ACTIVATEAPP", "RegSetValueExW", "VK_ESCAPE"):
     assert required in s, f"Missing feature: {required}"
@@ -53,3 +55,15 @@ assert " -lp -json" in probe and "-up" not in probe and "-rp" not in probe
 import re
 assert re.search(r"(?im)^\\s*(?:&\\s*)?(?:Set-AppLockerPolicy|Start-Service)\\b",probe) is None
 print("VLC-speed, Fluent controls and read-only policy probe checks passed")
+
+# Voluntary topmost overlay: limited to Intenso and removed on session finish.
+assert "overlay_mode=(mode==3);" in s
+assert "WS_EX_TOPMOST" in s
+assert "SetWindowPos(screen,HWND_TOPMOST" in s
+assert "SetWindowPos(screen,HWND_NOTOPMOST" in s
+assert "if(limit&&watched>=limit&&!overlay_mode)" in s
+assert "state==ENDED" in s and "state==FAILED" in s
+assert "VK_ESCAPE" in s and "saída de emergência" in s
+assert "SWP_NOACTIVATE" in s  # never steal focus in a loop
+assert "WM_DISPLAYCHANGE" in s
+print("Intenso: TOPMOST overlay lifecycle and emergency-exit checks passed")

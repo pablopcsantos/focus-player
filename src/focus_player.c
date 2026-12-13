@@ -45,7 +45,7 @@ static int speed_idx=3,needs_speed=0,focus_dedicated=0;
 static WCHAR focus_file[MAX_PATH];
 enum { ID_PAUSE=101,ID_SLOWER=102,ID_RATE=103,ID_FASTER=104,ID_EXIT=105,
        ID_REWIND=106,ID_VOL_DOWN=107,ID_VOL_UP=108,ID_RATE_SLIDER=109 };
-static int mode,paused,interruptions,lost_focus;
+static int mode,paused,interruptions,lost_focus,overlay_mode;
 static int64_t limit,watched,maxpos,waited;
 static ULONGLONG last;
 static WCHAR current_file[MAX_PATH];
@@ -57,7 +57,7 @@ static HFONT detail_font,subhead_font;
 static const int quick_values[4]={15,25,45,60};
 static const wchar_t *mode_titles[4]={L"Normal",L"Leve",L"Moderado",L"Intenso"};
 static const wchar_t *mode_details[4]={
-    L"Reprodução livre",L"Tempo acompanhado",L"Pausa com confirmação",L"Tela cheia e lembretes"
+    L"Reprodução livre",L"Tempo acompanhado",L"Pausa com confirmação",L"Sempre no topo até o fim"
 };
 enum { ID_MODE_BASE=310,ID_QUICK_BASE=320 };
 static int mode_selection(void){
@@ -143,10 +143,17 @@ static void finish(const WCHAR *msg){
     if(screen)KillTimer(screen,1);
     SetThreadExecutionState(ES_CONTINUOUS);
     if(mp){v_media_player_stop(mp);v_media_player_release(mp);mp=NULL;}
-    if(screen){DestroyWindow(screen);screen=NULL;video_window=NULL;
+    if(screen){
+        if(overlay_mode){
+            /* Remove the always-on-top status before destroying the window. */
+            SetWindowPos(screen,HWND_NOTOPMOST,0,0,0,0,
+                         SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+        }
+        DestroyWindow(screen);screen=NULL;video_window=NULL;
         pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
         rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
         hovered_button=NULL;}
+    overlay_mode=0;
     if(!focus_dedicated)ShowWindow(setup,SW_SHOW);
     WCHAR summary[512];
     swprintf(summary,512,L"%ls\n\nTempo assistido: %lld min %02lld s\nInterrupções: %d",msg,(long long)(watched/60000),(long long)((watched/1000)%60),interruptions);
@@ -347,7 +354,11 @@ static void tick(void){
     }else if(state!=ENDED&&state!=FAILED&&!paused)waited+=dt;
     if(state==ENDED){finish(L"Vídeo concluído.");return;}
     if(state==FAILED||waited>30000){finish(L"Erro na reprodução ou tempo de espera excedido.");return;}
-    if(limit&&watched>=limit){finish(L"Sessão de foco concluída.");return;}
+    /* The immersive overlay continues until the video ends. In Intenso,
+       the configured minutes are a study milestone, not an early exit. */
+    if(limit&&watched>=limit&&!overlay_mode){
+        finish(L"Sessão de foco concluída.");return;
+    }
     InvalidateRect(screen,NULL,FALSE);
 }
 static void key(WPARAM v){
@@ -444,7 +455,23 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     if(m==WM_ACTIVATEAPP){
         if(!w&&mp){if(!lost_focus){interruptions++;lost_focus=1;}}
-        else if(w&&lost_focus){lost_focus=0;if(mode==3)MessageBoxW(h,L"Você retornou ao Focus Player. Continue sua sessão!",L"Retomar foco",MB_OK|MB_ICONINFORMATION);}
+        else if(w&&lost_focus){lost_focus=0;
+            if(mode==3)MessageBoxW(h,L"Você retornou ao Focus Player. Continue sua sessão!",
+                                 L"Retomar foco",MB_OK|MB_ICONINFORMATION);
+        }
+        /* A TOPMOST window remains above ordinary windows while unfocused.
+           Do not steal focus or interfere with Ctrl+Alt+Del/system dialogs. */
+        return 0;
+    }
+    if(m==WM_DISPLAYCHANGE&&overlay_mode&&mp){
+        /* Follow display resolution/monitor changes without touching
+           the secure desktop or system-wide shell configuration. */
+        int x=GetSystemMetrics(SM_XVIRTUALSCREEN);
+        int y=GetSystemMetrics(SM_YVIRTUALSCREEN);
+        int w=GetSystemMetrics(SM_CXVIRTUALSCREEN);
+        int hgt=GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        SetWindowPos(h,HWND_TOPMOST,x,y,w,hgt,
+                     SWP_NOACTIVATE|SWP_NOOWNERZORDER);
         return 0;
     }
     if(m==WM_SIZE&&video_window){
@@ -464,8 +491,20 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
         }
         return 0;
     }
-    if(m==WM_KEYDOWN&&mp){if(w==VK_ESCAPE){if(MessageBoxW(h,L"Encerrar sessão de foco?",L"Focus Player",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)finish(L"Sessão encerrada pelo usuário.");}else key(w);return 0;}
-    if(m==WM_CLOSE){if(mp&&MessageBoxW(h,L"Encerrar sessão de foco?",L"Focus Player",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)finish(L"Sessão encerrada pelo usuário.");return 0;}
+    /* Keep Esc as a recovery route; TOPMOST must never trap the user. */
+    if(m==WM_KEYDOWN&&mp){if(w==VK_ESCAPE){
+        if(MessageBoxW(h,L"Encerrar sessão de foco e liberar a tela?",
+                       L"Focus Player - saída de emergência",
+                       MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
+            finish(L"Sessão encerrada pelo usuário.");
+    }else key(w);return 0;}
+    if(m==WM_CLOSE){
+        if(mp&&MessageBoxW(h,L"Encerrar sessão e liberar a tela?",
+                            L"Focus Player - saída de emergência",
+                            MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
+            finish(L"Sessão encerrada pelo usuário.");
+        return 0;
+    }
     if(m==WM_PAINT){
         PAINTSTRUCT p;HDC dc=BeginPaint(h,&p);WCHAR s[256];RECT rc;
         GetClientRect(h,&rc);RECT bar={0,rc.bottom-142,rc.right,rc.bottom};
@@ -507,14 +546,27 @@ static void start(void){
     if(!WideCharToMultiByte(CP_UTF8,0,file,-1,utf8,sizeof(utf8),NULL,NULL))return;
     void *media=v_media_new_path(vlc,utf8);if(!media)return;
     mp=v_media_player_new_from_media(media);v_media_release(media);if(!mp)return;
-    limit=mode==0?0:minutes*60000LL;watched=maxpos=waited=0;interruptions=paused=lost_focus=0;
+    /* Intenso is the user-selected always-on-top overlay mode; in the
+       dedicated desktop it is selected automatically by the launcher. */
+    overlay_mode=(mode==3);
+    limit=mode==0?0:minutes*60000LL;
+    watched=maxpos=waited=0;interruptions=paused=lost_focus=0;
     needs_speed=1;pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
     rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
     int vx=GetSystemMetrics(SM_XVIRTUALSCREEN),vy=GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vw=GetSystemMetrics(SM_CXVIRTUALSCREEN),vh=GetSystemMetrics(SM_CYVIRTUALSCREEN);
-    screen=CreateWindowExW(0,L"FocusScreen",L"Focus Player - Esc para sair",(mode==3?WS_POPUP:WS_OVERLAPPEDWINDOW)|WS_VISIBLE|WS_CLIPCHILDREN,
+    screen=CreateWindowExW(overlay_mode?WS_EX_TOPMOST:0,
+        L"FocusScreen",L"Focus Player - Esc para sair",
+        (overlay_mode?WS_POPUP:WS_OVERLAPPEDWINDOW)|WS_VISIBLE|WS_CLIPCHILDREN,
         vx,vy,vw,vh,NULL,NULL,NULL,NULL);
     if(!screen){v_media_player_release(mp);mp=NULL;return;}
+    if(overlay_mode&&!SetWindowPos(screen,HWND_TOPMOST,vx,vy,vw,vh,
+                                  SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_SHOWWINDOW)){
+        /* Never silently start an immersive session without its promised
+           window priority. The user can still run the Normal mode. */
+        finish(L"Não foi possível manter a janela sobre os outros aplicativos.");
+        return;
+    }
     video_window=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_DISABLED|SS_BLACKRECT,
         0,0,vw,vh-142,screen,NULL,NULL,NULL);
     pause_btn=CreateWindowExW(0,L"BUTTON",L"PAUSAR",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,20,vh-55,108,37,screen,(HMENU)(INT_PTR)ID_PAUSE,NULL,NULL);
@@ -667,7 +719,8 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
     edit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"25",
         WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_NUMBER,
         S(649),S(226),S(238),S(46),setup,(HMENU)(INT_PTR)404,i,NULL);
-    HWND minutes_suffix=CreateWindowExW(0,L"STATIC",L"Digite 0 para assistir até o fim do vídeo.",
+    HWND minutes_suffix=CreateWindowExW(0,L"STATIC",
+        L"0 = até o fim. No modo Intenso,\\no vídeo continua após a meta.",
         WS_CHILD|WS_VISIBLE,S(651),S(285),S(240),S(44),setup,NULL,i,NULL);
     for(int k=0;k<4;k++){
         WCHAR t[16];swprintf(t,16,L"%d min",quick_values[k]);
@@ -681,8 +734,8 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
         S(647),S(411),S(242),S(61),setup,(HMENU)(INT_PTR)1,i,NULL);
     style_button(button);
     note_label=CreateWindowExW(0,L"STATIC",focus_dedicated?
-        L"AMBIENTE DEDICADO\nO vídeo já foi selecionado.\nEsc: saída com confirmação.":
-        L"MODO FOCADO\nUse o segundo executável para\nseparar as janelas do Windows.",
+        L"AMBIENTE DEDICADO\nTela sempre no topo até concluir o vídeo.\nEsc: saída de emergência.":
+        L"MODO INTENSO\nSobreposição até o fim do vídeo.\nEsc: saída de emergência.",
         WS_CHILD|WS_VISIBLE,S(650),S(505),S(240),S(64),setup,NULL,i,NULL);
     HWND controls[]={title,subtitle,level_label,duration_label,edit,minutes_suffix,button,note_label};
     for(int k=0;k<8;k++){
