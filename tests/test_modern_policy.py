@@ -3,7 +3,10 @@ import ast
 from pathlib import Path
 import unittest
 
-from modern.policy import FocusSession, EXIT_PHRASE, MODES
+from modern.policy import (
+    FocusSession, EXIT_PHRASE, MODES,
+    valid_exit_phrase, normalize_exit_phrase,
+)
 
 
 class FocusDomainTests(unittest.TestCase):
@@ -47,6 +50,25 @@ class FocusDomainTests(unittest.TestCase):
         self.assertTrue(session.early_exit(EXIT_PHRASE))
         self.assertEqual(session.interruptions, 1)
 
+    def test_custom_phrase_belongs_to_session(self):
+        custom = "Para encerrar este vídeo agora preciso escrever uma frase longa que eu mesmo escolhi nas configurações."
+        first = FocusSession("Intenso", 25, custom)
+        self.assertFalse(first.early_exit(EXIT_PHRASE))
+        self.assertFalse(first.early_exit(custom[:-1]))
+        self.assertTrue(first.early_exit(custom))
+        self.assertEqual(first.interruptions, 1)
+        self.assertEqual(FocusSession().exit_phrase, EXIT_PHRASE)
+
+    def test_custom_phrase_validation(self):
+        self.assertFalse(valid_exit_phrase("Apenas uma palavra"))
+        self.assertFalse(valid_exit_phrase("x" * 501))
+        self.assertTrue(valid_exit_phrase(EXIT_PHRASE))
+        self.assertEqual(normalize_exit_phrase(" A   frase\npersonalizada   aqui "),
+                         "A frase personalizada aqui")
+        with self.assertRaises(ValueError):
+            FocusSession(exit_phrase="curta")
+
+
     def test_completion_needs_no_phrase(self):
         session = FocusSession()
         session.mark_completed()
@@ -82,6 +104,15 @@ class ModernDesignTests(unittest.TestCase):
         self.assertIn('Ctrl+Alt+Del', Path("modern/README.md").read_text(encoding="utf-8"))
         self.assertIn("ConfirmExitDialog(self)", src)
         self.assertIn("QShortcut", src)
+        self.assertIn('self.settings.setValue("exit_phrase", dialog.saved_phrase)', src)
+        self.assertIn("FocusSession(self.selected_mode, self.minutes.value(), self.exit_phrase)", src)
+        for removed in (
+            "Estudar com menos distrações", "Prepare a sessão",
+            "Foco sem abrir mão da segurança", "FOCUS / SEU ESPAÇO",
+            "Pronto para começar", "vNext · interface Qt",
+            "Sessão acompanhada com revisões livres para trás",
+        ):
+            self.assertNotIn(removed, src)
 
     def test_qt_controls_have_library_integration(self):
         ui = Path("modern/app.py").read_text(encoding="utf-8")
@@ -99,7 +130,10 @@ class ModernDesignTests(unittest.TestCase):
         editor = Path("modern/widgets.py").read_text(encoding="utf-8")
         self.assertIn("insertFromMimeData", editor)
         self.assertIn("QKeySequence.StandardKey.Paste", editor)
-        self.assertIn("if self.typed.toPlainText() == EXIT_PHRASE", editor)
+        self.assertIn("if self.typed.toPlainText() == self.phrase", editor)
+        self.assertIn("class SettingsDialog(QDialog):", editor)
+        self.assertIn("self.saved_phrase = candidate", editor)
+        self.assertIn("QDialog, QFileDialog", Path("modern/app.py").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
