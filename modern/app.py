@@ -103,7 +103,13 @@ class FocusWindow(QMainWindow):
         whole.addWidget(self.sidebar)
         self.pages = QStackedWidget()
         whole.addWidget(self.pages, 1)
-        self.home = self._home()
+        home_content = self._home()
+        self.home = QScrollArea()
+        self.home.setObjectName("HomeScroll")
+        self.home.setFrameShape(QFrame.Shape.NoFrame)
+        self.home.setWidgetResizable(True)
+        self.home.setWidget(home_content)
+        self.home.viewport().setStyleSheet("background: transparent;")
         self.player_page = self._player_page()
         self.history = self._history_page()
         self.pages.addWidget(self.home)
@@ -722,7 +728,7 @@ def main():
     font = QFont("Segoe UI Variable", 10)
     app.setFont(font)
     window = FocusWindow()
-    window.show()
+    window.showMaximized()
     return app.exec()
 
 
