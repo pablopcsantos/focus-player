@@ -17,4 +17,4 @@ assert "focus_dedicated" in s
 assert "DwmSetWindowAttribute" in s
 assert "assets/focus-player.ico" in Path("CMakeLists.txt").read_text(encoding="utf-8")
 icon = Path("assets/focus-player.ico").read_bytes()
-assert icon[:4] == b"\\x00\\x00\\x01\\x00" and icon[4] >= 5
+assert icon[:4] == b"\x00\x00\x01\x00" and icon[4] >= 5

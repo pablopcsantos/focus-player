@@ -16,7 +16,7 @@ with ZipFile(archive) as bundle:
         data = bundle.read(name)
         assert len(data) > 2048 and data[:2] == b"MZ", f"{name} is not a valid PE candidate"
     icon = bundle.read("FocusPlayer.ico")
-    assert icon[:4] == b"\\x00\\x00\\x01\\x00" and icon[4] >= 5, "Icon is not multi-size ICO"
+    assert icon[:4] == b"\x00\x00\x01\x00" and icon[4] >= 5, "Icon is not multi-size ICO"
     readme = bundle.read("LEIA-ME.txt").decode("utf-8")
     assert "nao garante bloqueio absoluto" in readme.casefold(), "Required warning absent"
 
