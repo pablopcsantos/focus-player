@@ -35,3 +35,13 @@ Validar em máquina de testes:
 A política AppLocker é globalmente instalada no sistema embora suas regras possam mirar contas. Não ative enforcement ou alteração de shell por padrão. O desktop separado atual não é uma fronteira de segurança.
 
 Documentação: https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/applocker/test-and-update-an-applocker-policy
+
+## Simulação offline das decisões da política
+
+O pacote também contém `Ferramentas/Test-FocusAuditPolicy.ps1`. Após gerar o XML, é possível simular como o AppLocker classificaria executáveis para a conta de estudos, **sem aplicar regras**:
+
+```powershell
+powershell -NoProfile -File .\Ferramentas\Test-FocusAuditPolicy.ps1 -FocusUser '.\FocusStudy' -XmlPath '.\Focus-Audit.xml' -PlayerDir 'C:\Program Files\FocusPlayer'
+```
+
+Se o comando `Test-AppLockerPolicy` estiver ausente no Windows Home, o script informa isso e encerra sem mudanças. Esse é um resultado útil do diagnóstico de compatibilidade, não uma falha da compilação do Focus Player. A proposta atual permite Explorer; não é uma política de bloqueio definitiva.

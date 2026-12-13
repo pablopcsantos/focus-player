@@ -47,6 +47,7 @@ with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
     z.write("assets/focus-player.ico","FocusPlayer.ico")
     z.write("scripts/Diagnostico-ControleApps.ps1","Ferramentas/Diagnostico-ControleApps.ps1")
     z.write("scripts/New-FocusAuditPolicy.ps1","Ferramentas/New-FocusAuditPolicy.ps1")
+    z.write("scripts/Test-FocusAuditPolicy.ps1","Ferramentas/Test-FocusAuditPolicy.ps1")
     z.write("docs/APPLOCKER-AUDITORIA.md","Ferramentas/APPLOCKER-AUDITORIA.md")
     z.writestr("LEIA-ME.txt",readme)
 digest=hashlib.sha256(archive.read_bytes()).hexdigest()

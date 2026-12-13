@@ -7,7 +7,7 @@ archive = Path("dist/FocusPlayer-Windows-x64.zip")
 checksums = Path("dist/SHA256SUMS.txt")
 expected = {"FocusPlayer.exe", "FocusPlayer-Foco.exe", "FocusPlayer.ico", "LEIA-ME.txt",
             "Ferramentas/Diagnostico-ControleApps.ps1", "Ferramentas/New-FocusAuditPolicy.ps1",
-            "Ferramentas/APPLOCKER-AUDITORIA.md"}
+            "Ferramentas/APPLOCKER-AUDITORIA.md", "Ferramentas/Test-FocusAuditPolicy.ps1"}
 
 assert archive.is_file() and archive.stat().st_size > 0, "Portable ZIP missing"
 with ZipFile(archive) as bundle:
