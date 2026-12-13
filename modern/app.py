@@ -260,13 +260,14 @@ class FocusWindow(QMainWindow):
 
         head = flex(12)
         heading = stack(4)
-        heading.addWidget(label("FOCUS / EM SESSÃO", "Eyebrow"))
-        self.playing_title = label("Seu vídeo", "Section")
+        self.session_caption = label("", "Eyebrow")
+        heading.addWidget(self.session_caption)
+        self.playing_title = label("", "Section")
         heading.addWidget(self.playing_title)
         head.addLayout(heading, 1)
-        self.focus_status = label("●  EM CONCENTRAÇÃO", "StatusPill")
+        self.focus_status = label("", "StatusPill")
         head.addWidget(self.focus_status, alignment=Qt.AlignmentFlag.AlignVCenter)
-        self.leave_button = PillButton("Encerrar", glyph="exit", kind="danger")
+        self.leave_button = PillButton("", glyph="exit", kind="danger")
         self.leave_button.clicked.connect(self._request_exit)
         head.addWidget(self.leave_button)
         layout.addLayout(head)
@@ -300,15 +301,15 @@ class FocusWindow(QMainWindow):
 
         bottom = flex(12)
         self.rewind = PillButton("", glyph="skipback")
-        self.rewind.setToolTip("Retroceder 10 segundos")
+
         self.rewind.clicked.connect(lambda: self._seek_relative(-10000))
         bottom.addWidget(self.rewind)
-        self.pause = PillButton("Pausar", glyph="pause", kind="primary")
+        self.pause = PillButton("", glyph="pause", kind="primary")
         self.pause.clicked.connect(self._pause)
         self.pause.setMinimumWidth(120)
         bottom.addWidget(self.pause)
         self.forward = PillButton("", glyph="forward")
-        self.forward.setToolTip("Avançar 10 segundos no modo Normal")
+
         self.forward.clicked.connect(lambda: self._seek_relative(10000))
         bottom.addWidget(self.forward)
         bottom.addSpacing(9)
@@ -320,13 +321,13 @@ class FocusWindow(QMainWindow):
         self.speed.setRange(0, 100)
         self.speed.setFixedWidth(118)
         self.speed.setValue(50)
-        self.speed.setToolTip("Velocidade · centro = 1×")
+
         self.speed.valueChanged.connect(self._speed_changed)
         bottom.addWidget(self.speed)
         bottom.addSpacing(9)
 
         self.mute = PillButton("", glyph="volume")
-        self.mute.setToolTip("Silenciar / restaurar áudio")
+
         self.mute.clicked.connect(self._mute)
         bottom.addWidget(self.mute)
         self.volume = QSlider(Qt.Orientation.Horizontal)
@@ -337,36 +338,27 @@ class FocusWindow(QMainWindow):
         bottom.addWidget(self.volume)
         bottom.addStretch(1)
 
-        self.tracks = PillButton("Faixas", glyph="tracks")
+        self.tracks = PillButton("", glyph="tracks")
         self.tracks.clicked.connect(self._track_menu)
         bottom.addWidget(self.tracks)
-        self.subs = PillButton("Legendas", glyph="captions")
+        self.subs = PillButton("", glyph="captions")
         self.subs.clicked.connect(self._subtitle_menu)
         bottom.addWidget(self.subs)
         self.options = PillButton("", glyph="more")
-        self.options.setToolTip("Proporção, captura de tela e opções")
+
         self.options.clicked.connect(self._options_menu)
         bottom.addWidget(self.options)
         bar.addLayout(bottom)
 
         details = flex(8)
-        self.session_info = label("Tempo de estudo · 00:00", "Tiny")
+        self.session_info = label("", "Tiny")
         details.addWidget(self.session_info)
         details.addStretch()
-        details.addWidget(label("Espaço: pausar   •   Esc: encerramento consciente", "Tiny"))
+        self.shortcut_label = label("", "Tiny")
+        details.addWidget(self.shortcut_label)
         bar.addLayout(details)
         layout.addWidget(transport)
         return page
-
-    def _set_mode(self, mode: str):
-        if mode not in MODES:
-            mode = "Intenso"
-        self.selected_mode = mode
-        for name, btn in self.mode_buttons.items():
-            btn.setObjectName("ModeActive" if name == mode else "ModeOption")
-            btn.style().unpolish(btn)
-            btn.style().polish(btn)
-        self.settings.setValue("mode", mode)
 
     def _selected_file(self, value: str):
         path = Path(value)
@@ -378,8 +370,8 @@ class FocusWindow(QMainWindow):
 
     def _choose_file(self):
         file, _ = QFileDialog.getOpenFileName(
-            self, "Selecionar vídeo", str(self.settings.value("last_dir", "")),
-            "Vídeos (*.mp4 *.mkv *.avi *.mov *.webm *.wmv *.m4v *.ts *.mpg);;Todos os arquivos (*.*)"
+            self, self._t("select_video"), str(self.settings.value("last_dir", "")),
+            self._t("video_filter")
         )
         if file:
             self._selected_file(file)
@@ -396,14 +388,12 @@ class FocusWindow(QMainWindow):
         # Retain the compact geometry before expanding for the player.
         self._launcher_geometry = self.geometry()
         self.setMinimumSize(1030, 650)
-        self.session = FocusSession(self.selected_mode, self.minutes.value(), self.exit_phrase)
+        self.session = FocusSession(self.minutes.value(), self.exit_phrase)
         self.playing_title.setText(self.selected_file.name)
-        self.focus_status.setText(
-            "●  MODO INTENSO" if self.session.always_on_top else f"●  MODO {self.session.mode.upper()}"
-        )
-        self.forward.setEnabled(not self.session.is_focus)
+        self.focus_status.setText(self._t("focus_active"))
+        self.forward.setEnabled(True)
         self.pages.setCurrentWidget(self.player_page)
-        self._set_topmost(self.session.always_on_top)
+        self._set_topmost(True)
         self.volume.blockSignals(True)
         self.volume.setValue(80)
         self.volume.blockSignals(False)
@@ -419,8 +409,6 @@ class FocusWindow(QMainWindow):
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, enabled)
         if enabled:
             self.showFullScreen()
-        elif self.session:
-            self.showMaximized()
         else:
             self.showNormal()
 
@@ -438,17 +426,11 @@ class FocusWindow(QMainWindow):
         self.timeline.setEnabled(length_ms > 0)
         self.timestamp.setText(f"{mmss(current_ms)} / {mmss(length_ms)}")
         elapsed = int(self.session.watched_seconds * 1000)
-        if self.session.mode == "Normal":
-            self.session_info.setText(f"Reprodução livre · {mmss(elapsed)}")
-        else:
-            self.session_info.setText(
-                f"Meta atingida · {mmss(elapsed)}" if self.session.reached_goal
-                else f"Tempo estudado · {mmss(elapsed)}"
-            )
-        if self.session.ends_at_goal and self.session.reached_goal:
-            self._end_session("Meta de duração concluída")
-            return
-        self.pause.setText("Pausar" if playing else "Continuar")
+        self.session_info.setText(self._t(
+            "goal_met" if self.session.reached_goal else "time_studied",
+            time=mmss(elapsed)
+        ))
+        self.pause.setText(self._t("pause" if playing else "resume"))
         self.pause.setIcon(icon("pause" if playing else "play", T.accent_text))
 
     def _timeline_start(self):
@@ -475,14 +457,15 @@ class FocusWindow(QMainWindow):
     def _pause(self):
         if not self.session:
             return
-        if self.session.requires_pause_confirmation and self.backend.is_playing:
-            answer = QMessageBox.question(
-                self, "Pausar a sessão?",
-                "Deseja pausar a reprodução durante a concentração?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if answer != QMessageBox.StandardButton.Yes:
+        if self.backend.is_playing:
+            confirmation = QMessageBox(self)
+            confirmation.setWindowTitle(self._t("pause_title"))
+            confirmation.setText(self._t("pause_question"))
+            yes_button = confirmation.addButton(self._t("yes"), QMessageBox.ButtonRole.YesRole)
+            no_button = confirmation.addButton(self._t("no"), QMessageBox.ButtonRole.NoRole)
+            confirmation.setDefaultButton(no_button)
+            confirmation.exec()
+            if confirmation.clickedButton() is not yes_button:
                 return
         self.backend.toggle_pause()
 
@@ -519,7 +502,7 @@ class FocusWindow(QMainWindow):
                 lambda checked=False, ident=ident: self.backend.select_audio(ident)
             )
         if not menu.actions():
-            menu.addAction("Nenhuma faixa adicional").setEnabled(False)
+            menu.addAction(self._t("no_tracks")).setEnabled(False)
         menu.exec(self.tracks.mapToGlobal(self.tracks.rect().bottomLeft()))
 
     def _subtitle_menu(self):
@@ -529,18 +512,15 @@ class FocusWindow(QMainWindow):
             action.triggered.connect(
                 lambda checked=False, ident=ident: self.backend.select_subtitle(ident)
             )
-        if self.session and not self.session.is_focus:
-            menu.addSeparator()
-            menu.addAction("Carregar legenda externa…", self._add_subtitle)
+        menu.addSeparator()
+        menu.addAction(self._t("load_subtitle"), self._add_subtitle)
         if not menu.actions():
-            menu.addAction("Nenhuma legenda disponível").setEnabled(False)
+            menu.addAction(self._t("no_subs")).setEnabled(False)
         menu.exec(self.subs.mapToGlobal(self.subs.rect().bottomLeft()))
 
     def _add_subtitle(self):
-        if self.session and self.session.is_focus:
-            return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Abrir legendas", "", "Legendas (*.srt *.ass *.ssa *.vtt)"
+            self, self._t("open_subtitle"), "", self._t("subtitle_filter")
         )
         if path:
             self.backend.external_subtitle(path)
@@ -548,13 +528,13 @@ class FocusWindow(QMainWindow):
     def _options_menu(self):
         menu = QMenu(self)
         for desc, ratio in (
-            ("Proporção original", None), ("16:9", "16:9"),
+            (self._t("aspect_original"), None), ("16:9", "16:9"),
             ("4:3", "4:3"), ("21:9", "21:9")
         ):
             action = menu.addAction(desc)
             action.triggered.connect(lambda checked=False, ratio=ratio: self.backend.aspect(ratio))
         menu.addSeparator()
-        menu.addAction("Capturar quadro", self._snapshot)
+        menu.addAction(self._t("capture_frame"), self._snapshot)
         menu.exec(self.options.mapToGlobal(self.options.rect().bottomLeft()))
 
     def _snapshot(self):
@@ -565,9 +545,9 @@ class FocusWindow(QMainWindow):
         folder.mkdir(parents=True, exist_ok=True)
         filename = folder / ("captura-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".png")
         if not self.backend.snapshot(str(filename)):
-            self.statusBar().showMessage("A captura não foi suportada por esta mídia.", 4500)
+            self.statusBar().showMessage(self._t("capture_failed"), 4500)
         else:
-            self.statusBar().showMessage(f"Captura salva em {folder}", 4500)
+            self.statusBar().showMessage(self._t("capture_saved", folder=folder), 4500)
 
     def _request_exit(self):
         if not self.session:
@@ -577,7 +557,7 @@ class FocusWindow(QMainWindow):
         if self._exit_dialog is not None:
             return
         current_session = self.session
-        dialog = ConfirmExitDialog(self, phrase=current_session.exit_phrase)
+        dialog = ConfirmExitDialog(self, phrase=current_session.exit_phrase, language=self.language)
         self._exit_dialog = dialog
         try:
             accepted = dialog.exec() == QDialog.DialogCode.Accepted
@@ -587,15 +567,15 @@ class FocusWindow(QMainWindow):
                 self._exit_dialog = None
         if accepted and self.session is current_session:
             if current_session.early_exit(typed_phrase):
-                self._end_session("Encerrada antecipadamente")
+                self._end_session("end_early")
 
     def _completed(self):
         if self.session:
             self.session.mark_completed()
-            self._end_session("Vídeo concluído")
+            self._end_session("video_done")
 
     def _failed(self, message: str):
-        self._end_session("Falha de reprodução")
+        self._end_session("playback_error")
         self.statusBar().showMessage(message, 10000)
 
     def _end_session(self, result: str):
@@ -606,11 +586,11 @@ class FocusWindow(QMainWindow):
             self._exit_dialog = None
         self.backend.end()
         self.session = None
-        self.setMinimumSize(590, 300)
+        self.setMinimumSize(505, 245)
         self._nav_home()
         self._set_topmost(False)
         self.setGeometry(self._launcher_geometry)
-        self.statusBar().showMessage(result, 6000)
+        self.statusBar().showMessage(self._t(result), 6000)
 
     def _shortcuts(self):
         for seq, callback in (
