@@ -254,6 +254,10 @@ static void paint_pill(HDC dc,RECT rect,COLORREF top,COLORREF bottom,
 static LRESULT CALLBACK focus_button_subclass(HWND h,UINT m,WPARAM w,LPARAM l,
                                               UINT_PTR id,DWORD_PTR value){
     (void)value;
+    if(m==WM_SETCURSOR&&IsWindowEnabled(h)){
+        SetCursor(LoadCursorW(NULL,IDC_HAND));
+        return TRUE;
+    }
     if(m==WM_MOUSEMOVE && hovered_button!=h){
         HWND previous=hovered_button;
         hovered_button=h;
@@ -517,7 +521,7 @@ static void start(void){
     minus_btn=CreateWindowExW(0,L"BUTTON",L"\\x2212",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
          247,vh-57,45,40,screen,(HMENU)(INT_PTR)ID_SLOWER,NULL,NULL);
     speed_slider=CreateWindowExW(0,TRACKBAR_CLASSW,L"Velocidade",
-         WS_CHILD|WS_VISIBLE|WS_TABSTOP|TBS_HORZ|TBS_NOTICKS|TBS_TOOLTIPS,
+         WS_CHILD|WS_VISIBLE|WS_TABSTOP|TBS_HORZ|TBS_NOTICKS,
          296,vh-51,170,30,screen,(HMENU)(INT_PTR)ID_RATE_SLIDER,NULL,NULL);
     if(speed_slider){
          SendMessageW(speed_slider,TBM_SETRANGE,TRUE,MAKELONG(0,100));
@@ -656,7 +660,7 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
     SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Intenso");
     for(int k=0;k<4;k++){
         int col=k%2,row=k/2;
-        mode_cards[k]=CreateWindowExW(0,L"BUTTON",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
+        mode_cards[k]=CreateWindowExW(0,L"BUTTON",mode_titles[k],WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
             S(48+col*271),S(226+row*123),S(252),S(109),setup,(HMENU)(INT_PTR)(ID_MODE_BASE+k),i,NULL);
         style_button(mode_cards[k]);
     }
