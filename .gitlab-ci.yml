@@ -8,6 +8,7 @@ static-check:
   image: python:3.12-alpine
   script:
     - python tests/check_source.py
+    - python tests/check_policy_contract.py
 
 windows-build:
   stage: build
