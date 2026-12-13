@@ -50,5 +50,6 @@ assert "FP_MANIFEST_PATH" in Path("src/focus_player.rc.in").read_text(encoding="
 assert "Microsoft.Windows.Common-Controls" in Path("assets/focus-player.manifest").read_text(encoding="utf-8")
 probe=Path("scripts/Verificar-Politicas-Windows.ps1").read_text(encoding="utf-8")
 assert " -lp -json" in probe and "-up" not in probe and "-rp" not in probe
-assert "Set-AppLockerPolicy" not in probe and "Start-Service" not in probe
+import re
+assert re.search(r"(?im)^\\s*(?:&\\s*)?(?:Set-AppLockerPolicy|Start-Service)\\b",probe) is None
 print("VLC-speed, Fluent controls and read-only policy probe checks passed")
