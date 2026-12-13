@@ -8,12 +8,26 @@ EXIT_PHRASE = (
     "interrompendo conscientemente meu compromisso de concentração e estudo."
 )
 MODES = ("Normal", "Leve", "Moderado", "Intenso")
+MIN_EXIT_PHRASE_LENGTH = 40
+MAX_EXIT_PHRASE_LENGTH = 500
+
+
+def normalize_exit_phrase(text: str) -> str:
+    """Configurações aceitam várias linhas, mas a saída usa uma frase única."""
+    return " ".join(text.split())
+
+
+def valid_exit_phrase(text: str) -> bool:
+    """Evita desligar involuntariamente a etapa deliberada de digitação."""
+    return MIN_EXIT_PHRASE_LENGTH <= len(text) <= MAX_EXIT_PHRASE_LENGTH
+
 
 
 @dataclass
 class FocusSession:
     mode: str = "Intenso"
     goal_minutes: int = 25
+    exit_phrase: str = EXIT_PHRASE
     watched_seconds: float = 0.0
     max_seen_ms: int = 0
     interruptions: int = 0
@@ -25,6 +39,8 @@ class FocusSession:
             raise ValueError("Modo de concentração inválido")
         if not 0 <= self.goal_minutes <= 240:
             raise ValueError("Duração fora do intervalo permitido")
+        if not valid_exit_phrase(self.exit_phrase) or normalize_exit_phrase(self.exit_phrase) != self.exit_phrase:
+            raise ValueError("Frase de encerramento inválida")
 
     @property
     def is_focus(self) -> bool:
@@ -63,7 +79,7 @@ class FocusSession:
     def early_exit(self, text: str) -> bool:
         if self.completed:
             return True
-        if text != EXIT_PHRASE:
+        if text != self.exit_phrase:
             return False
         self.interruptions += 1
         return True
