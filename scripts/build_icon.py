@@ -77,7 +77,7 @@ def make_png(size):
             row.extend((r,g,b,a))
         rows.append(bytes(row))
     raw=b"".join(rows)
-    png=(b"\x89PNG\\r\n\\x1a\n"+
+    png=(b"\x89PNG\r\n\x1a\n"+
          png_chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))+
          png_chunk(b"IDAT",zlib.compress(raw,9))+
          png_chunk(b"IEND",b""))
