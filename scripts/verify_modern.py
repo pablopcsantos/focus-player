@@ -18,7 +18,9 @@ with ZipFile(archive) as bundle:
     }
     assert required.issubset(contents), required - contents
     readme = bundle.read("LEIA-ME-MODERNO.md").decode("utf-8")
-    assert "não integra o desktop Win32 separado" in readme
+    assert "única implementação mantida" in readme
+    assert "Português (Brasil), Español ou English" in readme
+    assert "não é bloqueio global" in readme
     assert "Python 3.11+" in readme
     assert b"PySide6" in bundle.read("requirements.txt")
     icon_bytes = bundle.read("modern/assets/focus-player.ico")
