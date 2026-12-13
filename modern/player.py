@@ -6,6 +6,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from .i18n import translate
+
 
 class VLCBackend(QObject):
     progressed = Signal(int, int, bool)
@@ -14,6 +16,7 @@ class VLCBackend(QObject):
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
+        self.language = "pt-BR"
         self.instance = None
         self.player = None
         self._vlc = None
@@ -22,6 +25,9 @@ class VLCBackend(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(240)
         self._timer.timeout.connect(self._poll)
+
+    def _t(self, key: str, **params) -> str:
+        return translate(self.language, key, **params)
 
     @property
     def is_playing(self) -> bool:
@@ -47,15 +53,13 @@ class VLCBackend(QObject):
             self._vlc = vlc
             self.instance = vlc.Instance("--no-video-title-show", "--quiet")
             if self.instance is None:
-                raise RuntimeError("A libVLC não pôde ser inicializada.")
+                raise RuntimeError(self._t("vlc_init"))
             self.player = self.instance.media_player_new()
             if self.player is None:
-                raise RuntimeError("Não foi possível criar o media player do VLC.")
+                raise RuntimeError(self._t("vlc_create"))
         except Exception as exc:
             raise RuntimeError(
-                "Instale VLC 3.x de 64 bits e as dependências python-vlc. "
-                "Confirme que Python e VLC têm a mesma arquitetura (x64). "
-                f"Detalhes: {exc}"
+                self._t("vlc_missing", details=exc)
             ) from exc
 
     def open(self, filename: str, surface) -> None:
@@ -74,7 +78,7 @@ class VLCBackend(QObject):
         self._ended = False
         result = self.player.play()
         if result == -1:
-            raise RuntimeError("A libVLC não conseguiu iniciar este arquivo.")
+            raise RuntimeError(self._t("vlc_play"))
         self._timer.start()
 
     def _poll(self) -> None:
@@ -90,7 +94,7 @@ class VLCBackend(QObject):
             if state == self._vlc.State.Error:
                 self._ended = True
                 self._timer.stop()
-                self.error.emit("O VLC encontrou um erro na reprodução.")
+                self.error.emit(self._t("vlc_error"))
                 return
             current = max(0, int(self.player.get_time()))
             length = max(0, int(self.player.get_length()))
@@ -98,7 +102,7 @@ class VLCBackend(QObject):
         except Exception as exc:
             self._ended = True
             self._timer.stop()
-            self.error.emit(f"Erro no motor de vídeo: {exc}")
+            self.error.emit(self._t("vlc_engine_error", details=exc))
 
     def toggle_pause(self) -> None:
         if self.player:

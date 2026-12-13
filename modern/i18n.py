@@ -72,7 +72,16 @@ TRANSLATIONS = {
     "duration_explanation_title": "Como funciona a duração",
     "duration_explanation": "A duração é uma meta de tempo efetivamente assistido; pausas não contam. Alcançá-la não encerra o vídeo: a sessão continua até o final. Defina 0 minuto para não utilizar uma meta.",
     "safety_explanation": "O primeiro plano reduz distrações, mas não impede a execução de outros aplicativos nem substitui os mecanismos de segurança e recuperação do Windows.",
-    "phrase_pt": "Eu escolho encerrar este vídeo antes do fim e reconheço que estou interrompendo conscientemente meu compromisso de concentração e estudo."
+    "phrase_pt": "Eu escolho encerrar este vídeo antes do fim e reconheço que estou interrompendo conscientemente meu compromisso de concentração e estudo.",
+    "load_subtitle": "Carregar legenda externa…",
+    "open_subtitle": "Abrir legendas",
+    "subtitle_filter": "Legendas (*.srt *.ass *.ssa *.vtt);;Todos os arquivos (*.*)",
+    "vlc_missing": "Instale VLC 3.x e python-vlc de 64 bits. Verifique que Python e VLC usam a mesma arquitetura (x64). Detalhes: {details}",
+    "vlc_init": "Não foi possível inicializar o VLC.",
+    "vlc_create": "Não foi possível criar o reprodutor VLC.",
+    "vlc_play": "Não foi possível reproduzir este arquivo.",
+    "vlc_error": "O VLC encontrou um erro durante a reprodução.",
+    "vlc_engine_error": "Erro no mecanismo de vídeo: {details}"
   },
   "es": {
     "settings": "Configuración",
@@ -141,7 +150,16 @@ TRANSLATIONS = {
     "duration_explanation_title": "Cómo funciona la duración",
     "duration_explanation": "La duración es un objetivo de tiempo reproducido; las pausas no cuentan. Alcanzarlo no detiene el vídeo: la sesión continúa hasta el final. Usa 0 minutos para no fijar un objetivo.",
     "safety_explanation": "El primer plano reduce las distracciones, pero no impide que otros programas se ejecuten ni sustituye la recuperación de Windows.",
-    "phrase_pt": "Decido terminar este vídeo antes de tiempo y reconozco que estoy interrumpiendo conscientemente mi compromiso de concentración y estudio."
+    "phrase_pt": "Decido terminar este vídeo antes de tiempo y reconozco que estoy interrumpiendo conscientemente mi compromiso de concentración y estudio.",
+    "load_subtitle": "Cargar subtítulos externos…",
+    "open_subtitle": "Abrir subtítulos",
+    "subtitle_filter": "Subtítulos (*.srt *.ass *.ssa *.vtt);;Todos los archivos (*.*)",
+    "vlc_missing": "Instala VLC 3.x y python-vlc de 64 bits. Comprueba que Python y VLC tengan la misma arquitectura (x64). Detalles: {details}",
+    "vlc_init": "No se pudo inicializar VLC.",
+    "vlc_create": "No se pudo crear el reproductor VLC.",
+    "vlc_play": "No se pudo reproducir este archivo.",
+    "vlc_error": "VLC encontró un error durante la reproducción.",
+    "vlc_engine_error": "Error del motor de vídeo: {details}"
   },
   "en": {
     "settings": "Settings",
@@ -210,7 +228,16 @@ TRANSLATIONS = {
     "duration_explanation_title": "How duration works",
     "duration_explanation": "Duration is a watched-time goal; pauses do not count. Reaching the goal does not stop the video: playback continues to the end. Set it to 0 minutes to disable the goal.",
     "safety_explanation": "Always-on-top helps limit distractions, but does not prevent other apps from running or replace Windows recovery and security controls.",
-    "phrase_pt": "I choose to end this video before it finishes and acknowledge that I am consciously interrupting my commitment to focus and study."
+    "phrase_pt": "I choose to end this video before it finishes and acknowledge that I am consciously interrupting my commitment to focus and study.",
+    "load_subtitle": "Load external subtitles…",
+    "open_subtitle": "Open subtitles",
+    "subtitle_filter": "Subtitles (*.srt *.ass *.ssa *.vtt);;All files (*.*)",
+    "vlc_missing": "Install 64-bit VLC 3.x and python-vlc. Make sure Python and VLC are both x64. Details: {details}",
+    "vlc_init": "Unable to initialize VLC.",
+    "vlc_create": "Unable to create VLC media player.",
+    "vlc_play": "Unable to play this file.",
+    "vlc_error": "VLC encountered an error during playback.",
+    "vlc_engine_error": "Video engine error: {details}"
   }
 }
 
