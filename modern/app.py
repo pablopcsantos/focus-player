@@ -4,7 +4,6 @@ Módulo separado do binário Win32 legado até a validação de paridade no Wind
 """
 from __future__ import annotations
 
-import json
 import math
 import sys
 from datetime import datetime
@@ -13,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QUrl, QSize
 from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
     QMainWindow, QMenu, QScrollArea, QSlider, QSpinBox, QStackedWidget,
     QVBoxLayout, QWidget,
 )
@@ -91,29 +90,23 @@ class FocusWindow(QMainWindow):
 
         self.setWindowTitle("Focus Player")
         self.exit_phrase = self._load_exit_phrase()
-        self.setMinimumSize(1060, 700)
-        self.resize(1400, 860)
+        # The launcher is a small utility, not the large video window.
+        self.setMinimumSize(590, 300)
+        self.resize(615, 316)
+        self._launcher_geometry = self.geometry()
 
         root = GradientBackground()
         root.setObjectName("AppRoot")
         self.setCentralWidget(root)
         whole = QVBoxLayout(root)
-        whole.setContentsMargins(22, 22, 22, 22)
+        whole.setContentsMargins(13, 12, 13, 12)
         whole.setSpacing(0)
         self.pages = QStackedWidget()
         whole.addWidget(self.pages, 1)
-        home_content = self._home()
-        self.home = QScrollArea()
-        self.home.setObjectName("HomeScroll")
-        self.home.setFrameShape(QFrame.Shape.NoFrame)
-        self.home.setWidgetResizable(True)
-        self.home.setWidget(home_content)
-        self.home.viewport().setStyleSheet("background: transparent;")
+        self.home = self._home()
         self.player_page = self._player_page()
-        self.history = self._history_page()
         self.pages.addWidget(self.home)
         self.pages.addWidget(self.player_page)
-        self.pages.addWidget(self.history)
 
         self._set_mode(self.settings.value("mode", "Intenso"))
         self.minutes.setValue(int(self.settings.value("minutes", 25)))
@@ -121,93 +114,84 @@ class FocusWindow(QMainWindow):
         self._shortcuts()
 
         asset = Path(__file__).resolve().parent / "assets" / "focus-player.ico"
+        if not asset.is_file():
+            # Source checkout: use the same graphically branded SVG as the EXE's ICO.
+            asset = Path(__file__).resolve().parent.parent / "assets" / "focus-player.svg"
         if asset.is_file():
             self.setWindowIcon(QIcon(str(asset)))
 
     def _home(self) -> QWidget:
-        """Compact video launcher: no marketing copy or redundant explanations."""
+        """Single compact launch card; explanations live in Configurações."""
         page = QWidget()
         outer = QVBoxLayout(page)
-        outer.setContentsMargins(12, 8, 12, 12)
-        outer.setSpacing(14)
+        outer.setContentsMargins(5, 4, 5, 4)
+        outer.setSpacing(6)
 
-        header = flex(12)
-        brand = label("Focus Player", "Title")
-        header.addWidget(brand)
-        header.addStretch(1)
-        history = PillButton("Histórico", glyph="clock")
-        history.clicked.connect(self._nav_history)
-        header.addWidget(history)
-        settings_button = PillButton("Configurações", glyph="settings")
-        settings_button.clicked.connect(self._open_settings)
-        header.addWidget(settings_button)
-        outer.addLayout(header)
-        outer.addStretch(1)
+        top = flex(0)
+        top.addStretch(1)
+        self.settings_button = PillButton("", glyph="sliders")
+        self.settings_button.setObjectName("Secondary")
+        self.settings_button.setFixedSize(42, 42)
+        self.settings_button.setToolTip("Configurações")
+        self.settings_button.setAccessibleName("Configurações")
+        self.settings_button.clicked.connect(self._open_settings)
+        top.addWidget(self.settings_button)
+        outer.addLayout(top)
 
-        center = flex(0)
-        center.addStretch(1)
-        card = Surface("SessionCard", shadow=True)
-        card.setMaximumWidth(820)
-        card.setMinimumWidth(540)
+        card = Surface("SessionCard")
         form = QVBoxLayout(card)
-        form.setContentsMargins(32, 30, 32, 32)
-        form.setSpacing(16)
+        form.setContentsMargins(18, 14, 18, 16)
+        form.setSpacing(12)
 
-        form.addWidget(label("Vídeo", "Section"))
-        drop = VideoDrop(self._selected_file)
-        drop.setObjectName("ToolbarSurface")
-        drop.setMinimumHeight(116)
-        drop_layout = QHBoxLayout(drop)
-        drop_layout.setContentsMargins(22, 18, 22, 18)
-        drop_layout.setSpacing(16)
+        video = VideoDrop(self._selected_file)
+        video.setObjectName("ToolbarSurface")
+        video.setMinimumHeight(62)
+        file_row = QHBoxLayout(video)
+        file_row.setContentsMargins(14, 8, 9, 8)
+        file_row.setSpacing(10)
         self.file_name = label("Nenhum vídeo selecionado", "Muted", True)
-        drop_layout.addWidget(self.file_name, 1)
-        open_button = PillButton("Abrir vídeo", glyph="folder")
-        open_button.clicked.connect(self._choose_file)
-        drop_layout.addWidget(open_button)
-        form.addWidget(drop)
+        self.file_name.setMaximumHeight(44)
+        file_row.addWidget(self.file_name, 1)
+        choose = PillButton("Abrir vídeo", glyph="folder")
+        choose.setMinimumHeight(39)
+        choose.clicked.connect(self._choose_file)
+        file_row.addWidget(choose)
+        form.addWidget(video)
 
-        form.addSpacing(10)
-        form.addWidget(label("Modo", "Section"))
-        modes = QGridLayout()
-        modes.setContentsMargins(0, 0, 0, 0)
-        modes.setSpacing(10)
+        modes = flex(8)
+        modes.addWidget(label("Modo", "Muted"))
         self.mode_buttons = {}
-        for index, mode in enumerate(MODES):
+        for mode in MODES:
             button = PillButton(mode)
             button.setObjectName("ModeOption")
-            button.setMinimumHeight(50)
+            button.setFixedHeight(41)
             button.clicked.connect(lambda checked=False, mode=mode: self._set_mode(mode))
-            modes.addWidget(button, 0, index)
+            modes.addWidget(button, 1)
             self.mode_buttons[mode] = button
         form.addLayout(modes)
 
-        form.addSpacing(8)
-        duration = flex(14)
-        duration.addWidget(label("Duração", "Section"))
-        duration.addStretch(1)
+        footer = flex(12)
+        footer.addWidget(label("Duração", "Muted"))
         self.minutes = QSpinBox()
         self.minutes.setRange(0, 240)
         self.minutes.setSingleStep(5)
         self.minutes.setSuffix(" min")
-        self.minutes.setFixedWidth(145)
-        self.minutes.setMinimumHeight(46)
+        self.minutes.setFixedWidth(120)
+        self.minutes.setFixedHeight(44)
         self.minutes.valueChanged.connect(
             lambda amount: self.settings.setValue("minutes", amount)
         )
-        duration.addWidget(self.minutes)
-        form.addLayout(duration)
-
-        form.addSpacing(14)
+        footer.addWidget(self.minutes)
+        footer.addStretch(1)
         self.start_button = PillButton("Iniciar", glyph="play", kind="primary")
-        self.start_button.setMinimumHeight(56)
+        self.start_button.setFixedHeight(45)
+        self.start_button.setMinimumWidth(147)
         self.start_button.clicked.connect(self._start)
         self.start_button.setEnabled(False)
-        form.addWidget(self.start_button)
+        footer.addWidget(self.start_button)
+        form.addLayout(footer)
 
-        center.addWidget(card, 1)
-        center.addStretch(1)
-        outer.addLayout(center)
+        outer.addWidget(card)
         outer.addStretch(1)
         return page
 
@@ -339,26 +323,6 @@ class FocusWindow(QMainWindow):
         layout.addWidget(transport)
         return page
 
-    def _history_page(self) -> QWidget:
-        page = QWidget()
-        layout = stack(16)
-        page.setLayout(layout)
-        history_header = flex(12)
-        history_header.addWidget(label("Histórico", "Title"))
-        history_header.addStretch(1)
-        back = PillButton("Voltar", glyph="back")
-        back.clicked.connect(self._nav_home)
-        history_header.addWidget(back)
-        layout.addLayout(history_header)
-        card = Surface("Surface")
-        body = QVBoxLayout(card)
-        body.setContentsMargins(24, 24, 24, 24)
-        self.history_text = label("Nenhuma sessão registrada nesta versão.", "Muted", True)
-        self.history_text.setAlignment(Qt.AlignmentFlag.AlignTop)
-        body.addWidget(self.history_text)
-        layout.addWidget(card, 1)
-        return page
-
     def _set_mode(self, mode: str):
         if mode not in MODES:
             mode = "Intenso"
@@ -391,15 +355,12 @@ class FocusWindow(QMainWindow):
             return
         self.pages.setCurrentWidget(self.home)
 
-    def _nav_history(self):
-        if self.session:
-            return
-        self._refresh_history()
-        self.pages.setCurrentWidget(self.history)
-
     def _start(self):
         if not self.selected_file or not self.selected_file.is_file():
             return
+        # Retain the compact geometry before expanding for the player.
+        self._launcher_geometry = self.geometry()
+        self.setMinimumSize(1030, 650)
         self.session = FocusSession(self.selected_mode, self.minutes.value(), self.exit_phrase)
         self.playing_title.setText(self.selected_file.name)
         self.focus_status.setText(
@@ -423,6 +384,8 @@ class FocusWindow(QMainWindow):
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, enabled)
         if enabled:
             self.showFullScreen()
+        elif self.session:
+            self.showMaximized()
         else:
             self.showNormal()
 
@@ -444,6 +407,9 @@ class FocusWindow(QMainWindow):
             f"Meta atingida · {mmss(elapsed)}" if self.session.reached_goal
             else f"Tempo estudado · {mmss(elapsed)}"
         )
+        if self.session.ends_at_goal and self.session.reached_goal:
+            self._end_session("Meta de duração concluída")
+            return
         self.pause.setText("Pausar" if playing else "Continuar")
         self.pause.setIcon(icon("pause" if playing else "play", T.accent_text))
 
@@ -469,6 +435,17 @@ class FocusWindow(QMainWindow):
         self.backend.seek(self.session.permitted_seek(now + ms))
 
     def _pause(self):
+        if not self.session:
+            return
+        if self.session.requires_pause_confirmation and self.backend.is_playing:
+            answer = QMessageBox.question(
+                self, "Pausar a sessão?",
+                "Deseja pausar a reprodução durante a concentração?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
         self.backend.toggle_pause()
 
     def _speed_changed(self, value: int):
@@ -589,53 +566,13 @@ class FocusWindow(QMainWindow):
         if self._exit_dialog is not None:
             self._exit_dialog.reject()
             self._exit_dialog = None
-        self._save_history(result)
         self.backend.end()
         self.session = None
+        self.setMinimumSize(590, 300)
         self._set_topmost(False)
+        self.setGeometry(self._launcher_geometry)
         self._nav_home()
         self.statusBar().showMessage(result, 6000)
-
-    def _save_history(self, result: str):
-        if not self.session:
-            return
-        target = self._history_file()
-        record = {
-            "date": datetime.now().isoformat(timespec="seconds"),
-            "video": self.selected_file.name if self.selected_file else "",
-            "mode": self.session.mode,
-            "minutes": round(self.session.watched_seconds / 60, 1),
-            "interruptions": self.session.interruptions,
-            "result": result,
-        }
-        try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with target.open("a", encoding="utf-8") as output:
-                output.write(json.dumps(record, ensure_ascii=False) + "\n")
-        except OSError:
-            pass
-
-    def _history_file(self) -> Path:
-        base = Path(QStandardPaths.writableLocation(
-            QStandardPaths.StandardLocation.AppLocalDataLocation))
-        return base / "history.jsonl"
-
-    def _refresh_history(self):
-        try:
-            rows = self._history_file().read_text(encoding="utf-8").splitlines()[-20:]
-        except OSError:
-            rows = []
-        entries = []
-        for raw in reversed(rows):
-            try:
-                item = json.loads(raw)
-                entries.append(
-                    f"{item['date'][:16].replace('T', ' ')}    {item.get('video', 'Vídeo')}\n"
-                    f"    {item.get('mode', '')}  ·  {item.get('minutes', 0)} min  ·  {item.get('result', '')}"
-                )
-            except (ValueError, KeyError):
-                continue
-        self.history_text.setText("\n\n".join(entries) if entries else "Nenhuma sessão registrada.")
 
     def _shortcuts(self):
         for seq, callback in (
@@ -674,7 +611,13 @@ def main():
     font = QFont("Segoe UI Variable", 10)
     app.setFont(font)
     window = FocusWindow()
-    window.showMaximized()
+    window.show()
+    # Do not maximize the launcher: it starts at the smallest practical size.
+    screen = window.screen() or app.primaryScreen()
+    if screen:
+        rect = screen.availableGeometry()
+        window.move(rect.center().x() - window.width() // 2,
+                    rect.center().y() - window.height() // 2)
     return app.exec()
 
 
