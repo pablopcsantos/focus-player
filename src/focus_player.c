@@ -52,7 +52,7 @@ static HFONT detail_font,subhead_font;
 static const int quick_values[4]={15,25,45,60};
 static const wchar_t *mode_titles[4]={L"Normal",L"Leve",L"Moderado",L"Intenso"};
 static const wchar_t *mode_details[4]={
-    L"Reprodução livre",L"Tempo acompanhado",L"Pausa com confirmação",L"Desktop e foco total"
+    L"Reprodução livre",L"Tempo acompanhado",L"Pausa com confirmação",L"Tela cheia e lembretes"
 };
 enum { ID_MODE_BASE=310,ID_QUICK_BASE=320 };
 static int mode_selection(void){
@@ -498,7 +498,9 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
     if(focus_dedicated){
         /* The isolated desktop always runs a focus configuration. */
         SendMessageW(modebox,CB_SETCURSEL,3,0);
-        EnableWindow(modebox,FALSE);refresh_mode_cards();
+        EnableWindow(modebox,FALSE);
+        for(int k=0;k<3;k++)EnableWindow(mode_cards[k],FALSE);
+        refresh_mode_cards();
     }
     MSG m;while(GetMessageW(&m,NULL,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}
     return 0;
