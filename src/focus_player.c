@@ -302,7 +302,7 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
     if(!load_vlc()){MessageBoxW(NULL,L"libVLC 3.x x64 não encontrada. Instale o VLC 3.x ou coloque o runtime libVLC junto ao executável.",L"Focus Player",MB_ICONERROR);return 1;}
     setup_brush=CreateSolidBrush(RGB(15,23,42));
     WNDCLASSW c={0};c.lpfnWndProc=setup_proc;c.hInstance=i;c.lpszClassName=L"FocusSetup";
-    c.hCursor=LoadCursorW(NULL,IDC_ARROW);c.hbrBackground=setup_brush;RegisterClassW(&c);
+    c.hCursor=LoadCursorW(NULL,IDC_ARROW);c.hIcon=LoadIconW(i,MAKEINTRESOURCEW(1));c.hbrBackground=setup_brush;RegisterClassW(&c);
     c.lpfnWndProc=screen_proc;c.lpszClassName=L"FocusScreen";c.hbrBackground=(HBRUSH)GetStockObject(BLACK_BRUSH);RegisterClassW(&c);
     HDC dc=GetDC(NULL);int d=GetDeviceCaps(dc,LOGPIXELSX);ReleaseDC(NULL,dc);
 #define S(v) MulDiv(v,d,96)
