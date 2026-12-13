@@ -22,6 +22,14 @@
  X(void,media_player_set_pause,(void*,int)) \
  X(void,media_player_stop,(void*)) \
  X(void,media_player_release,(void*)) \
+ X(int,audio_get_track,(void*)) \
+ X(void*,audio_get_track_description,(void*)) \
+ X(int,audio_set_track,(void*,int)) \
+ X(int,video_get_spu,(void*)) \
+ X(void*,video_get_spu_description,(void*)) \
+ X(int,video_set_spu,(void*,int)) \
+ X(int,video_set_subtitle_file,(void*,const char*)) \
+ X(void,track_description_list_release,(void*)) \
  X(int,media_player_get_state,(void*)) \
  X(int64_t,media_player_get_time,(void*)) \
  X(int64_t,media_player_get_length,(void*)) \
@@ -42,7 +50,7 @@ static HMODULE vlc_dll;
 static void *vlc, *mp;
 static HWND setup,edit,screen,modebox,video_window;
 static HWND pause_btn,minus_btn,reset_btn,plus_btn,exit_btn,speed_slider;
-static HWND timeline_slider,timeline_label,volume_slider,mute_btn;
+static HWND timeline_slider,timeline_label,volume_slider,mute_btn,audio_btn,subtitle_btn;
 static HWND hovered_button;
 static int rate_pct=100,slider_sync=0,timeline_sync=0,timeline_drag=0;
 static int64_t media_length=0;
@@ -52,7 +60,7 @@ static int speed_idx=3,needs_speed=0,focus_dedicated=0;
 static WCHAR focus_file[MAX_PATH];
 enum { ID_PAUSE=101,ID_SLOWER=102,ID_RATE=103,ID_FASTER=104,ID_EXIT=105,
        ID_REWIND=106,ID_VOL_DOWN=107,ID_VOL_UP=108,ID_RATE_SLIDER=109,
-       ID_TIMELINE=110,ID_VOLUME=111,ID_MUTE=112 };
+       ID_TIMELINE=110,ID_VOLUME=111,ID_MUTE=112,ID_AUDIO=113,ID_SUBS=114 };
 static int mode,paused,interruptions,lost_focus,overlay_mode;
 static int64_t limit,watched,maxpos,waited;
 static ULONGLONG last;
@@ -161,7 +169,7 @@ static void finish(const WCHAR *msg){
         DestroyWindow(screen);screen=NULL;video_window=NULL;
         pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
         rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
-        timeline_slider=timeline_label=volume_slider=mute_btn=NULL;
+        timeline_slider=timeline_label=volume_slider=mute_btn=audio_btn=subtitle_btn=NULL;
         hovered_button=NULL;}
     overlay_mode=0;
     if(!focus_dedicated)ShowWindow(setup,SW_SHOW);
@@ -352,6 +360,69 @@ static LRESULT draw_button(const DRAWITEMSTRUCT *d){
     }
     return TRUE;
 }
+typedef struct fp_track_description{
+    int i_id;
+    char *psz_name;
+    struct fp_track_description *p_next;
+} fp_track_description;
+static void load_external_subtitles(void){
+    if(!mp||focus_dedicated||mode==3)return;  /* no file browser while focused */
+    WCHAR path[MAX_PATH]=L"";
+    OPENFILENAMEW pick={0};
+    pick.lStructSize=sizeof(pick);pick.hwndOwner=screen;
+    pick.lpstrTitle=L"Selecionar arquivo de legendas";
+    pick.lpstrFile=path;pick.nMaxFile=MAX_PATH;
+    pick.lpstrFilter=L"Legendas (*.srt;*.ass;*.ssa;*.sub;*.vtt)\0*.srt;*.ass;*.ssa;*.sub;*.vtt\0Todos os arquivos\0*.*\0";
+    pick.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+    if(!GetOpenFileNameW(&pick))return;
+    char utf8[MAX_PATH*4]={0};
+    if(!WideCharToMultiByte(CP_UTF8,0,path,-1,utf8,sizeof(utf8),NULL,NULL))return;
+    if(!v_video_set_subtitle_file(mp,utf8))
+        MessageBoxW(screen,L"Não foi possível carregar as legendas externas.",
+                    L"Focus Player",MB_ICONWARNING);
+}
+static void choose_media_track(int subtitle){
+    if(!mp)return;
+    fp_track_description *list=(fp_track_description*)
+        (subtitle?v_video_get_spu_description(mp):v_audio_get_track_description(mp));
+    HMENU menu=CreatePopupMenu();
+    if(!menu){if(list)v_track_description_list_release(list);return;}
+    enum { ID_TRACK_FIRST=1200,ID_TRACK_EXTERNAL=1270 };
+    int ids[64],count=0;
+    int selected=subtitle?v_video_get_spu(mp):v_audio_get_track(mp);
+    if(subtitle){
+        AppendMenuW(menu,MF_STRING|(selected==-1?MF_CHECKED:0),
+                    ID_TRACK_FIRST,L"Sem legendas");
+        ids[count++]=-1;
+    }
+    for(fp_track_description *t=list;t&&count<64;t=t->p_next){
+        if(subtitle&&t->i_id==-1)continue;
+        WCHAR title[192]={0};
+        if(t->psz_name)
+            MultiByteToWideChar(CP_UTF8,0,t->psz_name,-1,title,191);
+        if(!title[0])swprintf(title,192,L"Faixa %d",t->i_id);
+        AppendMenuW(menu,MF_STRING|(selected==t->i_id?MF_CHECKED:0),
+                    ID_TRACK_FIRST+count,title);
+        ids[count++]=t->i_id;
+    }
+    if(!count)AppendMenuW(menu,MF_STRING|MF_GRAYED,1290,L"Nenhuma faixa disponível");
+    if(subtitle&&!focus_dedicated&&mode!=3){
+        AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+        AppendMenuW(menu,MF_STRING,ID_TRACK_EXTERNAL,L"Abrir arquivo de legendas...");
+    }
+    HWND source=subtitle?subtitle_btn:audio_btn;
+    RECT rect={0};if(source)GetWindowRect(source,&rect);
+    int choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTALIGN|TPM_TOPALIGN,
+            rect.right,rect.bottom,0,screen,NULL);
+    DestroyMenu(menu);
+    if(list)v_track_description_list_release(list);
+    if(choice>=ID_TRACK_FIRST&&choice<ID_TRACK_FIRST+count){
+        int id=ids[choice-ID_TRACK_FIRST];
+        int ok=subtitle?v_video_set_spu(mp,id):v_audio_set_track(mp,id);
+        if(ok!=0)MessageBoxW(screen,L"Não foi possível selecionar esta faixa.",
+                             L"Focus Player",MB_ICONWARNING);
+    }else if(choice==ID_TRACK_EXTERNAL)load_external_subtitles();
+}
 static void update_timeline_label(int64_t elapsed,int64_t total){
     if(!timeline_label)return;
     if(elapsed<0)elapsed=0;if(total<0)total=0;
@@ -539,6 +610,8 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             case ID_REWIND:key(VK_LEFT);break;
             case ID_VOL_DOWN:key(VK_DOWN);update_playback_controls();break;
             case ID_VOL_UP:key(VK_UP);update_playback_controls();break;
+            case ID_AUDIO:choose_media_track(0);break;
+            case ID_SUBS:choose_media_track(1);break;
             case ID_MUTE:
                 v_audio_set_mute(mp,!v_audio_get_mute(mp));
                 update_playback_controls();break;
@@ -597,6 +670,8 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             MoveWindow(mute_btn,592,y,68,40,TRUE);
             MoveWindow(volume_slider,670,y+5,135,30,TRUE);
             MoveWindow(exit_btn,right-193,y,172,40,TRUE);
+            MoveWindow(audio_btn,right-253,bottom-175,108,33,TRUE);
+            MoveWindow(subtitle_btn,right-137,bottom-175,117,33,TRUE);
             /* Legacy volume +/- buttons: keyboard arrows/volume slider
                replace them in the compact control bar. */
             ShowWindow(vol_down_btn,SW_HIDE);
@@ -634,7 +709,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             progress.right=progress.left+MulDiv(progress.right-progress.left,pct,100);
             HBRUSH accent=CreateSolidBrush(RGB(45,212,191));FillRect(dc,&progress,accent);DeleteObject(accent);}
         bar.top=rc.bottom-172;bar.bottom=rc.bottom-135;
-        bar.left=22;bar.right=rc.right-22;
+        bar.left=22;bar.right=rc.right-270;
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(230,230,230));
         int64_t left=limit&&watched<limit?(limit-watched)/1000:0;
         if(overlay_mode&&limit&&watched>=limit)
@@ -650,7 +725,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
                 (long long)(watched/60000),(long long)((watched/1000)%60),
                 (long long)(left/60),(long long)(left%60),interruptions,
                 (float)rate_pct/100.0f);
-        DrawTextW(dc,s,-1,&bar,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(dc,s,-1,&bar,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
         EndPaint(h,&p);return 0;
     }
     return DefWindowProcW(h,m,w,l);
@@ -681,7 +756,7 @@ static void start(void){
     limit=mode==0?0:minutes*60000LL;
     watched=maxpos=waited=0;interruptions=paused=lost_focus=0;
     needs_speed=1;pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
-    timeline_slider=timeline_label=volume_slider=mute_btn=NULL;
+    timeline_slider=timeline_label=volume_slider=mute_btn=audio_btn=subtitle_btn=NULL;
     media_length=0;timeline_sync=timeline_drag=0;
     rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
     int vx=GetSystemMetrics(SM_XVIRTUALSCREEN),vy=GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -745,9 +820,13 @@ static void start(void){
         int volume=v_audio_get_volume(mp);
         SendMessageW(volume_slider,TBM_SETPOS,TRUE,volume>=0?volume:100);
     }
+    audio_btn=CreateWindowExW(0,L"BUTTON",L"FAIXA DE ÁUDIO",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
+        vw-253,vh-175,108,33,screen,(HMENU)(INT_PTR)ID_AUDIO,NULL,NULL);
+    subtitle_btn=CreateWindowExW(0,L"BUTTON",L"LEGENDAS",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
+        vw-137,vh-175,117,33,screen,(HMENU)(INT_PTR)ID_SUBS,NULL,NULL);
     HWND controls[]={rewind_btn,pause_btn,minus_btn,reset_btn,plus_btn,
-                     vol_down_btn,vol_up_btn,mute_btn,exit_btn};
-    for(int i=0;i<9;i++)style_button(controls[i]);
+                     vol_down_btn,vol_up_btn,mute_btn,exit_btn,audio_btn,subtitle_btn};
+    for(int i=0;i<11;i++)style_button(controls[i]);
     refresh_speed();SendMessageW(screen,WM_SIZE,0,0);
     ShowWindow(setup,SW_HIDE);SetFocus(screen);
     v_media_player_set_hwnd(mp,video_window);
