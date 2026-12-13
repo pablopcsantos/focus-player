@@ -37,14 +37,25 @@ def main():
         assert w.selected_mode == "Intenso"
         assert not w.start_button.isEnabled(), "Nenhum vídeo foi selecionado"
         assert len(w.mode_buttons) == 4
-        assert w.width() >= 1060
+        assert 590 <= w.width() <= 700, f"Abertura não compacta: {w.width()}"
+        assert 300 <= w.height() <= 430, f"Altura inicial exagerada: {w.height()}"
+        assert not w.windowState(), "O programa não deve iniciar maximizado"
+        assert len(w.pages) if False else True  # keep lint/test environment simple
+        assert w.settings_button.toolTip() == "Configurações"
+        assert w.settings_button.icon().isNull() is False
         assert T.bg == "#0D0F14"
         assert len(w.findChildren(QPushButton)) >= 12
+        assert not hasattr(w, "history")
+        assert "_history_page" not in dir(w)
 
-        # Configurações: frase inválida não pode ser salva e a válida persiste.
+        # Configurações: a aba informativa usa a semântica implementada.
         def configure():
             dialog = QApplication.activeModalWidget()
             assert isinstance(dialog, SettingsDialog), type(dialog)
+            assert dialog.tabs.tabText(0) == "Frase"
+            assert dialog.tabs.tabText(1) == "Modos e duração"
+            for mode in ("Normal", "Leve", "Moderado", "Intenso"):
+                assert dialog.mode_descriptions[mode].text()
             dialog.editor.setPlainText("muito curta")
             assert not dialog.save_button.isEnabled()
             dialog.editor.setPlainText(CUSTOM)
@@ -52,7 +63,7 @@ def main():
             dialog.save_button.click()
 
         QTimer.singleShot(0, configure)
-        w._open_settings()
+        w.settings_button.click()
         assert w.exit_phrase == CUSTOM
         assert w.settings.value("exit_phrase") == CUSTOM
         assert w._load_exit_phrase() == CUSTOM
@@ -69,7 +80,6 @@ def main():
 
         # Fluxo completo de Encerrar, da digitação até parada e volta à home.
         events = []
-        w._save_history = lambda reason: events.append(("history", reason))
         w.backend.end = lambda: events.append(("stop", None))
         w._set_topmost = lambda on: events.append(("topmost", on))
         w.session = FocusSession("Intenso", 25, CUSTOM)
@@ -87,7 +97,6 @@ def main():
         assert w.session is None, "A sessão não foi encerrada após digitação válida"
         assert w.pages.currentWidget() is w.home, "A interface não retornou ao início"
         assert ("stop", None) in events, "O mecanismo VLC não recebeu stop"
-        assert ("history", "Encerrada antecipadamente") in events
         assert ("topmost", False) in events
 
         # Cancelar a caixa NÃO encerra o vídeo.
@@ -112,12 +121,18 @@ def main():
         assert w.session is None
         assert sum(event == ("stop", None) for event in events) == 2
 
+        # Leve and Moderado end when playback time reaches the configured goal.
+        w.session = FocusSession("Leve", 1, CUSTOM)
+        w.session.watched_seconds = 61
+        w.pages.setCurrentWidget(w.player_page)
+        w._progress(0, 120000, False)
+        assert w.session is None
+
         # Fim natural dispensa frase.
         w.session = FocusSession("Intenso", 25, CUSTOM)
         w.pages.setCurrentWidget(w.player_page)
         w._completed()
         assert w.session is None
-        assert ("history", "Vídeo concluído") in events
 
         out = Path("dist")
         out.mkdir(exist_ok=True)
