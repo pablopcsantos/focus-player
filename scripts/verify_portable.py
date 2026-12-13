@@ -18,9 +18,12 @@ with ZipFile(archive) as bundle:
         data = bundle.read(name)
         assert len(data) > 2048 and data[:2] == b"MZ", f"{name} is not a valid PE candidate"
     audit = bundle.read("Ferramentas/New-FocusAuditPolicy.ps1").decode("utf-8")
-    assert "EnforcementMode','AuditOnly" in audit and "Set-AppLockerPolicy" not in [
-        line.split("#")[0] for line in audit.splitlines() if not line.strip().startswith("#")
-    ], "AppLocker generator must not enforce policy"
+    assert "EnforcementMode','AuditOnly" in audit, "AppLocker policy must be audit-only"
+    # Reject a direct policy application statement, leaving ordinary documentation alone.
+    import re
+    assert re.search(r"(?im)^\\s*(?:&\\s*)?(?:Set-AppLockerPolicy|Import-AppLockerPolicy)\\s", audit) is None, (
+        "AppLocker generator must never apply a policy"
+    )
     icon = bundle.read("FocusPlayer.ico")
     assert icon[:4] == b"\x00\x00\x01\x00" and icon[4] >= 5, "Icon is not multi-size ICO"
     readme = bundle.read("LEIA-ME.txt").decode("utf-8")
