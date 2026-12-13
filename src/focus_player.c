@@ -7,6 +7,8 @@
 #include <wchar.h>
 #include <shlobj.h>
 #include <dwmapi.h>
+#include <commctrl.h>
+#include <math.h>
 #define VLC_API(X) \
  X(const char*,get_version,(void)) \
  X(void*,new,(int,const char* const*)) \
@@ -33,13 +35,14 @@ enum { PLAYING=3, ENDED=6, FAILED=7 };
 static HMODULE vlc_dll;
 static void *vlc, *mp;
 static HWND setup,edit,screen,modebox,video_window;
-static HWND pause_btn,minus_btn,reset_btn,plus_btn,exit_btn;
+static HWND pause_btn,minus_btn,reset_btn,plus_btn,exit_btn,speed_slider;
+static int rate_pct=100,slider_sync=0;
 static HWND rewind_btn,vol_down_btn,vol_up_btn;
 static const float speeds[]={0.25f,0.50f,0.75f,1.0f,1.25f,1.5f,1.75f,2.0f,2.5f,3.0f,4.0f};
 static int speed_idx=3,needs_speed=0,focus_dedicated=0;
 static WCHAR focus_file[MAX_PATH];
 enum { ID_PAUSE=101,ID_SLOWER=102,ID_RATE=103,ID_FASTER=104,ID_EXIT=105,
-       ID_REWIND=106,ID_VOL_DOWN=107,ID_VOL_UP=108 };
+       ID_REWIND=106,ID_VOL_DOWN=107,ID_VOL_UP=108,ID_RATE_SLIDER=109 };
 static int mode,paused,interruptions,lost_focus;
 static int64_t limit,watched,maxpos,waited;
 static ULONGLONG last;
@@ -96,21 +99,26 @@ static void save_settings(void) {
         DWORD v=(DWORD)SendMessageW(modebox,CB_GETCURSEL,0,0);
         RegSetValueExW(k,L"Mode",0,REG_DWORD,(const BYTE*)&v,sizeof(v));
         DWORD speed=(DWORD)speed_idx;RegSetValueExW(k,L"RateIndex",0,REG_DWORD,(const BYTE*)&speed,sizeof(speed));
+        DWORD rate=(DWORD)rate_pct;RegSetValueExW(k,L"RatePercent",0,REG_DWORD,(const BYTE*)&rate,sizeof(rate));
         WCHAR mins[32];GetWindowTextW(edit,mins,32);
         RegSetValueExW(k,L"Minutes",0,REG_SZ,(const BYTE*)mins,((DWORD)wcslen(mins)+1)*sizeof(WCHAR));
         RegCloseKey(k);
     }
 }
 static void load_settings(void){
-    HKEY k;DWORD type,cb,value=1,speed=3;WCHAR mins[32]=L"25";
+    HKEY k;DWORD type,cb,value=1,speed=3,rate=0;WCHAR mins[32]=L"25";
     if(RegOpenKeyExW(HKEY_CURRENT_USER,L"Software\\FocusPlayer",0,KEY_QUERY_VALUE,&k)==ERROR_SUCCESS){
         cb=sizeof(value);RegQueryValueExW(k,L"Mode",NULL,&type,(BYTE*)&value,&cb);
         cb=sizeof(mins);RegQueryValueExW(k,L"Minutes",NULL,&type,(BYTE*)mins,&cb);
         cb=sizeof(speed);RegQueryValueExW(k,L"RateIndex",NULL,&type,(BYTE*)&speed,&cb);
+        cb=sizeof(rate);if(RegQueryValueExW(k,L"RatePercent",NULL,&type,(BYTE*)&rate,&cb)!=ERROR_SUCCESS ||
+                            type!=REG_DWORD||cb!=sizeof(rate))rate=0;
         mins[31]=0;RegCloseKey(k);
     }
     if(value>3)value=1;
     if(speed<sizeof(speeds)/sizeof(speeds[0]))speed_idx=(int)speed;
+    rate_pct=(int)(speeds[speed_idx]*100.0f+0.5f);
+    if(rate>=25&&rate<=400)rate_pct=(int)rate;
     SendMessageW(modebox,CB_SETCURSEL,value,0);SetWindowTextW(edit,mins);
 }
 static void record_session(const WCHAR *result){
@@ -135,24 +143,75 @@ static void finish(const WCHAR *msg){
     if(mp){v_media_player_stop(mp);v_media_player_release(mp);mp=NULL;}
     if(screen){DestroyWindow(screen);screen=NULL;video_window=NULL;
         pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
-        rewind_btn=vol_down_btn=vol_up_btn=NULL;}
+        rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;}
     if(!focus_dedicated)ShowWindow(setup,SW_SHOW);
     WCHAR summary[512];
     swprintf(summary,512,L"%ls\n\nTempo assistido: %lld min %02lld s\nInterrupções: %d",msg,(long long)(watched/60000),(long long)((watched/1000)%60),interruptions);
     MessageBoxW(setup,summary,L"Focus Player",MB_OK|MB_ICONINFORMATION);
     if(focus_dedicated)DestroyWindow(setup);
 }
+static int speed_from_slider(int position){
+    if(position<0)position=0;if(position>100)position=100;
+    int pct=(int)(100.0f*powf(4.0f,((float)position-50.0f)/50.0f)+0.5f);
+    return pct<25?25:pct>400?400:pct;
+}
+static int slider_from_speed(int pct){
+    if(pct<=25)return 0;if(pct>=400)return 100;
+    int pos=(int)(50.0f+50.0f*logf((float)pct/100.0f)/logf(4.0f)+0.5f);
+    return pos<0?0:pos>100?100:pos;
+}
 static void refresh_speed(void){
-    if(reset_btn){WCHAR t[32];swprintf(t,32,L"%.2fx",speeds[speed_idx]);SetWindowTextW(reset_btn,t);}
+    if(reset_btn){
+        WCHAR text[40];
+        swprintf(text,40,L"%.2fx  \\x25BE",(float)rate_pct/100.0f);
+        SetWindowTextW(reset_btn,text);
+    }
+    if(speed_slider&&!slider_sync){
+        slider_sync=1;
+        SendMessageW(speed_slider,TBM_SETPOS,TRUE,slider_from_speed(rate_pct));
+        slider_sync=0;
+    }
+}
+static void set_rate_percent(int percent,int from_slider){
+    if(!mp)return;
+    if(percent<25)percent=25;if(percent>400)percent=400;
+    if(percent==rate_pct)return;
+    if(v_media_player_set_rate(mp,(float)percent/100.0f)!=0){
+        if(!from_slider)MessageBoxW(screen,L"A mídia atual não permite alterar a velocidade.",
+                                     L"Velocidade",MB_OK|MB_ICONWARNING);
+        refresh_speed();return;
+    }
+    rate_pct=percent;needs_speed=0;
+    if(from_slider){
+        slider_sync=1;refresh_speed();slider_sync=0;
+    }else refresh_speed();
+    save_settings();InvalidateRect(screen,NULL,FALSE);
 }
 static void change_speed(int direction){
-    if(!mp)return;
-    int target=speed_idx+direction;
-    if(target<0||target>=(int)(sizeof(speeds)/sizeof(speeds[0])))return;
-    if(v_media_player_set_rate(mp,speeds[target])!=0){
-        MessageBoxW(screen,L"Esta mídia não permite alterar a velocidade.",L"Velocidade",MB_OK|MB_ICONWARNING);return;
+    int step=(GetKeyState(VK_SHIFT)&0x8000)?25:10;
+    set_rate_percent(rate_pct+direction*step,0);
+}
+static void show_speed_menu(void){
+    if(!reset_btn||!mp)return;
+    HMENU menu=CreatePopupMenu();if(!menu)return;
+    AppendMenuW(menu,MF_STRING,601,L"Mais devagar (0,10x)");
+    AppendMenuW(menu,MF_STRING,602,L"Mais rápido (0,10x)");
+    AppendMenuW(menu,MF_STRING,603,L"Normal  1,00x");
+    AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+    for(int i=0;i<(int)(sizeof(speeds)/sizeof(speeds[0]));i++){
+        int pct=(int)(speeds[i]*100.0f+0.5f);
+        WCHAR label[32];swprintf(label,32,L"%.2fx",speeds[i]);
+        AppendMenuW(menu,MF_STRING|(pct==rate_pct?MF_CHECKED:0),620+i,label);
     }
-    speed_idx=target;needs_speed=0;refresh_speed();save_settings();InvalidateRect(screen,NULL,FALSE);
+    RECT rect;GetWindowRect(reset_btn,&rect);
+    int picked=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_LEFTALIGN|TPM_TOPALIGN,
+                              rect.left,rect.bottom,0,screen,NULL);
+    DestroyMenu(menu);
+    if(picked==601)change_speed(-1);
+    else if(picked==602)change_speed(1);
+    else if(picked==603)set_rate_percent(100,0);
+    else if(picked>=620&&picked<620+(int)(sizeof(speeds)/sizeof(speeds[0])))
+        set_rate_percent((int)(speeds[picked-620]*100.0f+0.5f),0);
 }
 static LRESULT draw_mode_card(const DRAWITEMSTRUCT *d){
     HDC dc=d->hDC;RECT r=d->rcItem;
@@ -211,7 +270,7 @@ static void tick(void){
     if(dt>1000)dt=1000;
     int state=v_media_player_get_state(mp);
     if(state==PLAYING){
-        if(needs_speed && v_media_player_set_rate(mp,speeds[speed_idx])==0)needs_speed=0;
+        if(needs_speed && v_media_player_set_rate(mp,(float)rate_pct/100.0f)==0)needs_speed=0;
         watched+=dt;int64_t t=v_media_player_get_time(mp);
         if(t>maxpos)maxpos=t;
     }else if(state!=ENDED&&state!=FAILED&&!paused)waited+=dt;
@@ -237,10 +296,18 @@ static void key(WPARAM v){
     if(v==VK_DOWN)v_audio_set_volume(mp,v_audio_get_volume(mp)-5);
     if(v==VK_OEM_PLUS||v==VK_ADD||v==VK_OEM_6)change_speed(1);
     if(v==VK_OEM_MINUS||v==VK_SUBTRACT||v==VK_OEM_4)change_speed(-1);
+    if(v==VK_OEM_NEC_EQUAL)set_rate_percent(100,0);
 }
 static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_TIMER){tick();return 0;}
     if(m==WM_DRAWITEM)return draw_button((const DRAWITEMSTRUCT*)l);
+    if(m==WM_HSCROLL&&speed_slider&&(HWND)l==speed_slider){
+        if(!slider_sync){
+            int pos=(int)SendMessageW(speed_slider,TBM_GETPOS,0,0);
+            set_rate_percent(speed_from_slider(pos),1);
+        }
+        return 0;
+    }
     if(m==WM_COMMAND&&mp&&HIWORD(w)==BN_CLICKED){
         switch(LOWORD(w)){
             case ID_PAUSE:key(VK_SPACE);break;
@@ -248,9 +315,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             case ID_VOL_DOWN:key(VK_DOWN);break;
             case ID_VOL_UP:key(VK_UP);break;
             case ID_SLOWER:change_speed(-1);break;
-            case ID_RATE:
-                if(v_media_player_set_rate(mp,1.0f)==0){speed_idx=3;needs_speed=0;refresh_speed();save_settings();}
-                break;
+            case ID_RATE:show_speed_menu();break;
             case ID_FASTER:change_speed(1);break;
             case ID_EXIT:
                 if(MessageBoxW(h,L"Encerrar esta sessão de concentração?",L"Focus Player",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
@@ -263,7 +328,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     if(m==WM_GETMINMAXINFO){
         MINMAXINFO *info=(MINMAXINFO*)l;
-        info->ptMinTrackSize.x=820;info->ptMinTrackSize.y=390;
+        info->ptMinTrackSize.x=1040;info->ptMinTrackSize.y=390;
         return 0;
     }
     if(m==WM_ACTIVATEAPP){
@@ -278,11 +343,12 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             int y=r.bottom-57;
             MoveWindow(rewind_btn,22,y,90,40,TRUE);
             MoveWindow(pause_btn,120,y,113,40,TRUE);
-            MoveWindow(minus_btn,246,y,48,40,TRUE);
-            MoveWindow(reset_btn,302,y,87,40,TRUE);
-            MoveWindow(plus_btn,397,y,48,40,TRUE);
-            MoveWindow(vol_down_btn,457,y,76,40,TRUE);
-            MoveWindow(vol_up_btn,541,y,76,40,TRUE);
+            MoveWindow(minus_btn,247,y,45,40,TRUE);
+            MoveWindow(speed_slider,296,y+6,170,30,TRUE);
+            MoveWindow(reset_btn,471,y,96,40,TRUE);
+            MoveWindow(plus_btn,575,y,45,40,TRUE);
+            MoveWindow(vol_down_btn,634,y,78,40,TRUE);
+            MoveWindow(vol_up_btn,719,y,78,40,TRUE);
             MoveWindow(exit_btn,r.right-184,y,162,40,TRUE);
         }
         return 0;
@@ -304,7 +370,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
         swprintf(s,256,L"FOCO %ls     %02lld:%02lld de estudo     %02lld:%02lld restantes     %d interrupções     %.2fx",
             mode==0?L"Normal":mode==1?L"Leve":mode==2?L"Moderado":L"Intenso",
             (long long)(watched/60000),(long long)((watched/1000)%60),
-            (long long)(left/60),(long long)(left%60),interruptions,speeds[speed_idx]);
+            (long long)(left/60),(long long)(left%60),interruptions,(float)rate_pct/100.0f);
         DrawTextW(dc,s,-1,&bar,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         EndPaint(h,&p);return 0;
     }
@@ -332,7 +398,7 @@ static void start(void){
     mp=v_media_player_new_from_media(media);v_media_release(media);if(!mp)return;
     limit=mode==0?0:minutes*60000LL;watched=maxpos=waited=0;interruptions=paused=lost_focus=0;
     needs_speed=1;pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
-    rewind_btn=vol_down_btn=vol_up_btn=NULL;
+    rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
     int vx=GetSystemMetrics(SM_XVIRTUALSCREEN),vy=GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vw=GetSystemMetrics(SM_CXVIRTUALSCREEN),vh=GetSystemMetrics(SM_CYVIRTUALSCREEN);
     screen=CreateWindowExW(0,L"FocusScreen",L"Focus Player - Esc para sair",(mode==3?WS_POPUP:WS_OVERLAPPEDWINDOW)|WS_VISIBLE|WS_CLIPCHILDREN,
@@ -341,16 +407,28 @@ static void start(void){
     video_window=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_DISABLED|SS_BLACKRECT,
         0,0,vw,vh-142,screen,NULL,NULL,NULL);
     pause_btn=CreateWindowExW(0,L"BUTTON",L"PAUSAR",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,20,vh-55,108,37,screen,(HMENU)(INT_PTR)ID_PAUSE,NULL,NULL);
-    minus_btn=CreateWindowExW(0,L"BUTTON",L"-",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,140,vh-55,48,37,screen,(HMENU)(INT_PTR)ID_SLOWER,NULL,NULL);
-    reset_btn=CreateWindowExW(0,L"BUTTON",L"1.00x",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,195,vh-55,78,37,screen,(HMENU)(INT_PTR)ID_RATE,NULL,NULL);
-    plus_btn=CreateWindowExW(0,L"BUTTON",L"+",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,280,vh-55,48,37,screen,(HMENU)(INT_PTR)ID_FASTER,NULL,NULL);
+    minus_btn=CreateWindowExW(0,L"BUTTON",L"\\x2212",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
+         247,vh-57,45,40,screen,(HMENU)(INT_PTR)ID_SLOWER,NULL,NULL);
+    speed_slider=CreateWindowExW(0,TRACKBAR_CLASSW,L"Velocidade",
+         WS_CHILD|WS_VISIBLE|WS_TABSTOP|TBS_HORZ|TBS_NOTICKS|TBS_TOOLTIPS,
+         296,vh-51,170,30,screen,(HMENU)(INT_PTR)ID_RATE_SLIDER,NULL,NULL);
+    if(speed_slider){
+         SendMessageW(speed_slider,TBM_SETRANGE,TRUE,MAKELONG(0,100));
+         SendMessageW(speed_slider,TBM_SETLINESIZE,0,1);
+         SendMessageW(speed_slider,TBM_SETPAGESIZE,0,5);
+         SendMessageW(speed_slider,TBM_SETPOS,TRUE,slider_from_speed(rate_pct));
+    }
+    reset_btn=CreateWindowExW(0,L"BUTTON",L"1.00x  \\x25BE",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
+         471,vh-57,96,40,screen,(HMENU)(INT_PTR)ID_RATE,NULL,NULL);
+    plus_btn=CreateWindowExW(0,L"BUTTON",L"+",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
+         575,vh-57,45,40,screen,(HMENU)(INT_PTR)ID_FASTER,NULL,NULL);
     exit_btn=CreateWindowExW(0,L"BUTTON",L"ENCERRAR",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,vw-170,vh-55,150,37,screen,(HMENU)(INT_PTR)ID_EXIT,NULL,NULL);
     rewind_btn=CreateWindowExW(0,L"BUTTON",L"-10 s",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
         22,vh-57,90,40,screen,(HMENU)(INT_PTR)ID_REWIND,NULL,NULL);
     vol_down_btn=CreateWindowExW(0,L"BUTTON",L"VOL -",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
-        457,vh-57,76,40,screen,(HMENU)(INT_PTR)ID_VOL_DOWN,NULL,NULL);
+        634,vh-57,78,40,screen,(HMENU)(INT_PTR)ID_VOL_DOWN,NULL,NULL);
     vol_up_btn=CreateWindowExW(0,L"BUTTON",L"VOL +",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
-        541,vh-57,76,40,screen,(HMENU)(INT_PTR)ID_VOL_UP,NULL,NULL);
+        719,vh-57,78,40,screen,(HMENU)(INT_PTR)ID_VOL_UP,NULL,NULL);
     refresh_speed();SendMessageW(screen,WM_SIZE,0,0);
     ShowWindow(setup,SW_HIDE);SetFocus(screen);
     v_media_player_set_hwnd(mp,video_window);
@@ -421,6 +499,8 @@ static LRESULT CALLBACK setup_proc(HWND h,UINT m,WPARAM w,LPARAM l){
 int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
     (void)p;(void)cmd;(void)show;
     SetProcessDPIAware();
+    INITCOMMONCONTROLSEX common={sizeof(common),ICC_BAR_CLASSES|ICC_WIN95_CLASSES};
+    InitCommonControlsEx(&common);
     int argc=0;LPWSTR *argv=CommandLineToArgvW(GetCommandLineW(),&argc);
     if(argv){
         if(argc==3&&wcscmp(argv[1],L"--focus-file")==0){
