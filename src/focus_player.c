@@ -517,10 +517,19 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
         bar.top+=23;bar.bottom=rc.bottom-66;
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(230,230,230));
         int64_t left=limit&&watched<limit?(limit-watched)/1000:0;
-        swprintf(s,256,L"FOCO %ls     %02lld:%02lld de estudo     %02lld:%02lld restantes     %d interrupções     %.2fx",
-            mode==0?L"Normal":mode==1?L"Leve":mode==2?L"Moderado":L"Intenso",
-            (long long)(watched/60000),(long long)((watched/1000)%60),
-            (long long)(left/60),(long long)(left%60),interruptions,(float)rate_pct/100.0f);
+        if(overlay_mode&&limit&&watched>=limit)
+            swprintf(s,256,L"INTENSO  |  Meta atingida  |  Vídeo permanece até o fim  |  %d interrupções  |  %.2fx",
+                interruptions,(float)rate_pct/100.0f);
+        else if(overlay_mode&&!limit)
+            swprintf(s,256,L"INTENSO  |  Até o fim do vídeo  |  %02lld:%02lld assistidos  |  %d interrupções  |  %.2fx",
+                (long long)(watched/60000),(long long)((watched/1000)%60),interruptions,
+                (float)rate_pct/100.0f);
+        else
+            swprintf(s,256,L"FOCO %ls  |  %02lld:%02lld de estudo  |  %02lld:%02lld restantes  |  %d interrupções  |  %.2fx",
+                mode==0?L"Normal":mode==1?L"Leve":mode==2?L"Moderado":L"Intenso",
+                (long long)(watched/60000),(long long)((watched/1000)%60),
+                (long long)(left/60),(long long)(left%60),interruptions,
+                (float)rate_pct/100.0f);
         DrawTextW(dc,s,-1,&bar,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         EndPaint(h,&p);return 0;
     }
@@ -720,7 +729,7 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
         WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_NUMBER,
         S(649),S(226),S(238),S(46),setup,(HMENU)(INT_PTR)404,i,NULL);
     HWND minutes_suffix=CreateWindowExW(0,L"STATIC",
-        L"0 = até o fim. No modo Intenso,\\no vídeo continua após a meta.",
+        L"0 = até o fim do vídeo.\nIntenso: minutos são meta, não limite.",
         WS_CHILD|WS_VISIBLE,S(651),S(285),S(240),S(44),setup,NULL,i,NULL);
     for(int k=0;k<4;k++){
         WCHAR t[16];swprintf(t,16,L"%d min",quick_values[k]);
