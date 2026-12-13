@@ -197,6 +197,10 @@ class FocusWindow(QMainWindow):
     def _t(self, key: str, **params) -> str:
         return translate(self.language, key, **params)
 
+    def _rate_text(self, rate: float) -> str:
+        value = f"{rate:.2f}"
+        return (value if self.language == "en" else value.replace(".", ",")) + "×"
+
     def _load_exit_phrase(self) -> str:
         stored = self.settings.value("exit_phrase", "")
         if isinstance(stored, str) and valid_exit_phrase(stored) and not is_default_exit_phrase(stored):
@@ -251,6 +255,8 @@ class FocusWindow(QMainWindow):
         self.shortcut_label.setText(t("shortcut_hint"))
         self.session_info.setText(t("time_studied", time="00:00"))
         self.pause.setText(t("pause"))
+        current_rate = 4 ** ((self.speed.value() - 50) / 50)
+        self.speed_label.setText(self._rate_text(current_rate))
 
 
     def _player_page(self) -> QWidget:
@@ -475,14 +481,14 @@ class FocusWindow(QMainWindow):
         factor = 4 ** ((value - 50) / 50)
         factor = max(0.25, min(4.0, factor))
         if self.backend.rate(factor):
-            self.speed_label.setText(f"{factor:.2f}×".replace(".", ","))
+            self.speed_label.setText(self._rate_text(factor))
         else:
             self.speed.setValue(50)
 
     def _speed_menu(self):
         menu = QMenu(self)
         for rate in (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4):
-            action = menu.addAction(f"{rate:.2f}×".replace(".", ","))
+            action = menu.addAction(self._rate_text(rate))
             action.triggered.connect(
                 lambda checked=False, rate=rate: self.speed.setValue(
                     int(50 + 50 * math.log(rate) / math.log(4))
@@ -622,7 +628,7 @@ class FocusWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("Focus Player Modern")
+    app.setApplicationName("Focus Player")
     app.setOrganizationName("FocusPlayer")
     app.setStyle("Fusion")
     app.setStyleSheet(qss())
