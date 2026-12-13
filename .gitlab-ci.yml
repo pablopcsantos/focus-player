@@ -1,118 +1,15 @@
 stages:
   - validate
-  - build
   - package
 
-static-check:
-  stage: validate
-  image: python:3.12-alpine
-  script:
-    - python tests/check_source.py
-    - python tests/check_policy_contract.py
-    - python tests/check_player_contract.py
-
-windows-build:
-  stage: build
-  image: debian:bookworm-slim
-  before_script:
-    - apt-get update
-    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build gcc-mingw-w64-x86-64 python3
-  script:
-    - python3 scripts/build_icon.py
-    - cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_BUILD_TYPE=Release
-    - cmake --build build --verbose
-    - test -f build/FocusPlayer.exe
-    - test -f build/FocusPlayer-Foco.exe
-  artifacts:
-    when: on_success
-    paths:
-      - build/FocusPlayer.exe
-      - build/FocusPlayer-Foco.exe
-    expire_in: 30 days
-
-portable-package:
-  stage: package
-  image: python:3.12-alpine
-  needs:
-    - job: windows-build
-      artifacts: true
-  script:
-    - python scripts/build_icon.py
-    - python scripts/package_portable.py
-    - python scripts/verify_portable.py
-  artifacts:
-    paths:
-      - dist/FocusPlayer-Windows-x64.zip
-      - dist/SHA256SUMS.txt
-    expire_in: 90 days
-
-gitlab-release:
-  stage: package
-  image: registry.gitlab.com/gitlab-org/cli:latest
-  needs:
-    - job: portable-package
-      artifacts: true
-  rules:
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$/'
-  script:
-    - glab auth login --hostname "$CI_SERVER_HOST" --job-token "$CI_JOB_TOKEN"
-    - glab release create "$CI_COMMIT_TAG" --notes "Versão de desenvolvimento do Focus Player para Windows x64. O arquivo portátil requer libVLC 3.x x64 instalada; o modo de desktop separado reduz distrações, mas não garante bloqueio completo de aplicativos. Consulte o LEIA-ME.txt." --use-package-registry=false dist/FocusPlayer-Windows-x64.zip dist/SHA256SUMS.txt
-
-# A UI moderna é independente dos executáveis Win32 existentes.
+# Único frontend Qt. Não há build Win32, desktop isolado, quiosque ou AppLocker.
 modern-static:
   stage: validate
   image: python:3.12-alpine
   script:
-    - python -m compileall -q modern focus_modern.py scripts/package_modern.py scripts/verify_modern.py scripts/smoke_modern_gui.py scripts/build_icon.py
+    - python -m compileall -q modern focus_modern.py scripts
     - python -m unittest discover -s tests -p 'test_modern_*.py' -v
 
-modern-package:
-  stage: package
-  image: python:3.12-alpine
-  needs:
-    - job: modern-static
-  script:
-    - python scripts/build_icon.py
-    - python scripts/package_modern.py
-    - python scripts/verify_modern.py
-  artifacts:
-    paths:
-      - dist/FocusPlayer-Modern-Qt-Preview.zip
-      - dist/SHA256SUMS-modern.txt
-    expire_in: 90 days
-
-# Build Windows opcional, não bloqueia o pipeline principal.
-# O runner Windows do GitLab.com ainda é beta; requer dependências grandes.
-modern-windows-exe:
-  stage: package
-  tags:
-    - saas-windows-medium-amd64
-  needs:
-    - job: modern-static
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      when: manual
-  allow_failure: true
-  script:
-    - python --version
-    - python -m pip install --disable-pip-version-check --upgrade pip
-    - python -m pip install --disable-pip-version-check -r modern/requirements.txt "pyinstaller>=6.10,<7"
-    - $env:QT_QPA_PLATFORM = "offscreen"
-    - python -m scripts.smoke_modern_gui
-    - $env:QT_QPA_PLATFORM = ""
-    - python scripts/build_icon.py
-    - python -m PyInstaller --noconfirm --clean --onefile --windowed --name FocusPlayer-Modern --icon assets/focus-player.ico --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
-    - if (!(Test-Path "dist/FocusPlayer-Modern.exe")) { throw "EXE ausente" }
-    - Write-Output "EXE moderno construido; requer VLC 3.x x64 instalado no Windows."
-  artifacts:
-    paths:
-      - dist/FocusPlayer-Modern.exe
-      - dist/FocusPlayer-Modern-Preview.png
-    expire_in: 30 days
-
-
-# Qt GUI smoke real: inclui confirmação por frase, salvamento e encerramento.
-# Sem VLC: simula apenas a parada do player, não o decoder gráfico no Windows.
 modern-gui-smoke:
   stage: validate
   image: python:3.12-slim
@@ -127,5 +24,49 @@ modern-gui-smoke:
   artifacts:
     when: always
     paths:
+      - dist/FocusPlayer-Modern-Preview.png
+    expire_in: 30 days
+
+modern-package:
+  stage: package
+  image: python:3.12-alpine
+  needs:
+    - job: modern-static
+    - job: modern-gui-smoke
+  script:
+    - python scripts/build_icon.py
+    - python scripts/package_modern.py
+    - python scripts/verify_modern.py
+  artifacts:
+    paths:
+      - dist/FocusPlayer-Modern-Qt-Preview.zip
+      - dist/SHA256SUMS-modern.txt
+    expire_in: 90 days
+
+# EXE opcional: PyInstaller no próprio Windows, sem Python necessário no computador final.
+# A libVLC ainda depende da instalação do VLC 3.x x64.
+modern-windows-exe:
+  stage: package
+  tags:
+    - saas-windows-medium-amd64
+  needs:
+    - job: modern-static
+    - job: modern-gui-smoke
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  allow_failure: true
+  script:
+    - python --version
+    - python -m pip install --disable-pip-version-check -r modern/requirements.txt "pyinstaller>=6.10,<7"
+    - $env:QT_QPA_PLATFORM = "offscreen"
+    - python -m scripts.smoke_modern_gui
+    - $env:QT_QPA_PLATFORM = ""
+    - python scripts/build_icon.py
+    - python -m PyInstaller --noconfirm --clean --onefile --windowed --name FocusPlayer-Modern --icon assets/focus-player.ico --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
+    - if (!(Test-Path "dist/FocusPlayer-Modern.exe")) { throw "EXE ausente" }
+  artifacts:
+    paths:
+      - dist/FocusPlayer-Modern.exe
       - dist/FocusPlayer-Modern-Preview.png
     expire_in: 30 days

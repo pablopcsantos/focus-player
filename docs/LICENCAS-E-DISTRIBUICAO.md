@@ -1,14 +1,10 @@
 # Licenças e distribuição
 
-- O arquivo `vlc-master.zip` enviado contém `COPYING` (GPL v2) e `COPYING.LIB` (LGPL v2.1). O README indica que a libVLC é um motor incorporável em outros aplicativos.
-- Integrar apenas bibliotecas VLC necessárias; não importar a árvore completa do player sem motivo técnico e revisão de licenças.
-- Antes de distribuir binários: inventariar plugins, codecs e dependências, preservar avisos/licenças, disponibilizar fontes e modificações exigidas, e assegurar as condições de substituição ou relink exigidas pela LGPL quando aplicáveis.
-- A distribuição gratuita não dispensa obrigações de licenciamento ou regras da Microsoft Store.
-- Preferir MSIX, com identificação fornecida pelo Partner Center, sem chaves privadas no repositório.
-- Antes da submissão verificar políticas de segurança e usabilidade. Em particular, não limitar atalhos globais nem impedir acesso aos mecanismos do Windows.
-- O nome do produto não deve implicar associação ou endosso da VideoLAN.
+O Focus Player usa **PySide6/Qt** e **python-vlc/libVLC 3.x**. As condições de distribuição dependem dos pacotes e componentes efetivamente incluídos. Antes de publicar instaladores, revisar as licenças Qt (LGPL/GPL/comercial), as obrigações de LGPL das bibliotecas libVLC, avisos de copyright e a possibilidade de substituição/relink das bibliotecas quando aplicável.
 
-Referências:
-- https://docs.videolan.me/vlc-user/en/support/faq/legalconcerns.html
-- https://learn.microsoft.com/en-us/windows/apps/publish/store-policies
-- https://learn.microsoft.com/en-us/windows/apps/distribute-through-store/how-to-distribute-your-win32-app-through-microsoft-store
+A prévia ZIP instala PySide6 via pip em um ambiente virtual e utiliza VLC instalado separadamente; o EXE PyInstaller incorpora partes da distribuição Qt, portanto requer auditoria adicional das bibliotecas Qt embarcadas. Nenhuma licença ou chave de terceiros é fornecida neste repositório.
+
+Documentação oficial:
+- Qt / licensing: https://www.qt.io/licensing/
+- python-vlc / libVLC: https://www.videolan.org/vlc/libvlc.html
+- PyInstaller: https://pyinstaller.org/
