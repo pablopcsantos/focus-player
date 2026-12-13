@@ -4,6 +4,7 @@ Nova interface **grafite profundo**, baseada no prompt `prompt_design_moderno_py
 
 ## Design
 
+- Barras de título escuras no Windows 11 pelo DWM, quando disponíveis.
 - Fundo grafite `#0D0F14` com discretas manchas azul-petróleo; painéis `#151922`; cartões `#1C212B`.
 - Uma cor de destaque: verde-limão suave `#D7F178` com texto escuro.
 - Pílulas e cartões arredondados, fontes Segoe UI Variable/Segoe UI, ícones SVG outline consistentes.

@@ -11,7 +11,7 @@ with ZipFile(archive) as bundle:
     contents = set(bundle.namelist())
     required = {
         "focus_modern.py", "modern/app.py", "modern/theme.py", "modern/icons.py",
-        "modern/player.py", "modern/policy.py", "modern/widgets.py",
+        "modern/player.py", "modern/policy.py", "modern/widgets.py", "modern/windows.py",
         "modern/assets/focus-player.ico",
         "Iniciar-FocusPlayer-Moderno.cmd", "Compilar-EXE-Moderno.cmd",
         "requirements.txt", "LEIA-ME-MODERNO.md",

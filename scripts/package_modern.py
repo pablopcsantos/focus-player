@@ -12,6 +12,7 @@ files = (
     "modern/theme.py",
     "modern/icons.py",
     "modern/widgets.py",
+    "modern/windows.py",
     "modern/policy.py",
     "modern/player.py",
     "modern/app.py",
