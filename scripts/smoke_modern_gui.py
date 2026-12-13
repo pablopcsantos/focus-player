@@ -40,7 +40,6 @@ def main():
         assert 590 <= w.width() <= 700, f"Abertura não compacta: {w.width()}"
         assert 300 <= w.height() <= 430, f"Altura inicial exagerada: {w.height()}"
         assert not w.windowState(), "O programa não deve iniciar maximizado"
-        assert len(w.pages) if False else True  # keep lint/test environment simple
         assert w.settings_button.toolTip() == "Configurações"
         assert w.settings_button.icon().isNull() is False
         assert T.bg == "#0D0F14"

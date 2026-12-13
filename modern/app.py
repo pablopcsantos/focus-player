@@ -572,9 +572,9 @@ class FocusWindow(QMainWindow):
         self.backend.end()
         self.session = None
         self.setMinimumSize(590, 300)
+        self._nav_home()
         self._set_topmost(False)
         self.setGeometry(self._launcher_geometry)
-        self._nav_home()
         self.statusBar().showMessage(result, 6000)
 
     def _shortcuts(self):
