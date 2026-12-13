@@ -16,8 +16,9 @@ windows-build:
   image: debian:bookworm-slim
   before_script:
     - apt-get update
-    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build gcc-mingw-w64-x86-64
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build gcc-mingw-w64-x86-64 python3
   script:
+    - python3 scripts/build_icon.py
     - cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_BUILD_TYPE=Release
     - cmake --build build --verbose
     - test -f build/FocusPlayer.exe
@@ -36,6 +37,7 @@ portable-package:
     - job: windows-build
       artifacts: true
   script:
+    - python scripts/build_icon.py
     - python scripts/package_portable.py
     - python scripts/verify_portable.py
   artifacts:
@@ -61,7 +63,7 @@ modern-static:
   stage: validate
   image: python:3.12-alpine
   script:
-    - python -m compileall -q modern focus_modern.py scripts/package_modern.py scripts/verify_modern.py scripts/smoke_modern_gui.py
+    - python -m compileall -q modern focus_modern.py scripts/package_modern.py scripts/verify_modern.py scripts/smoke_modern_gui.py scripts/build_icon.py
     - python -m unittest discover -s tests -p 'test_modern_*.py' -v
 
 modern-package:
@@ -70,6 +72,7 @@ modern-package:
   needs:
     - job: modern-static
   script:
+    - python scripts/build_icon.py
     - python scripts/package_modern.py
     - python scripts/verify_modern.py
   artifacts:
@@ -97,6 +100,7 @@ modern-windows-exe:
     - $env:QT_QPA_PLATFORM = "offscreen"
     - python -m scripts.smoke_modern_gui
     - $env:QT_QPA_PLATFORM = ""
+    - python scripts/build_icon.py
     - python -m PyInstaller --noconfirm --clean --onefile --windowed --name FocusPlayer-Modern --icon assets/focus-player.ico --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
     - if (!(Test-Path "dist/FocusPlayer-Modern.exe")) { throw "EXE ausente" }
     - Write-Output "EXE moderno construido; requer VLC 3.x x64 instalado no Windows."

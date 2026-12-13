@@ -1,10 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#203b5a"/><stop offset="1" stop-color="#0b172c"/></linearGradient>
-    <linearGradient id="ring" x2="0" y2="1"><stop stop-color="#1ed3bb"/><stop offset="1" stop-color="#1c9eb9"/></linearGradient>
-  </defs>
-  <rect x="9" y="9" width="238" height="238" rx="52" fill="url(#bg)"/>
-  <circle cx="128" cy="128" r="81" fill="none" stroke="#19485a" stroke-width="21"/>
-  <circle cx="128" cy="128" r="81" fill="none" stroke="url(#ring)" stroke-width="20"/>
-  <path d="M114 83 L181 128 L114 173 Z" fill="#f5fdfc"/>
+  <!-- Focus Player: cores do tema Qt grafite/lima. Sem fontes externas. -->
+  <rect x="9" y="9" width="238" height="238" rx="52" fill="#151922"/>
+  <circle cx="128" cy="128" r="81" fill="none" stroke="#303C32" stroke-width="22"/>
+  <circle cx="128" cy="128" r="81" fill="none" stroke="#D7F178" stroke-width="18"/>
+  <path d="M114 83 L181 128 L114 173 Z" fill="#F2F3F5"/>
 </svg>
