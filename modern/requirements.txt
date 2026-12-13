@@ -1,3 +1,3 @@
-# Interface Qt 6; distribuição de prévia para Windows 11 x64.
-PySide6>=6.8,<7
+# QtWidgets + QtSvg come from Essentials; avoid full PySide6 Addons/WebEngine/Pdf.
+PySide6_Essentials>=6.8,<7
 python-vlc==3.0.21203
