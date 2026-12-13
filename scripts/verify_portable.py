@@ -1,0 +1,24 @@
+"""Validate that the portable archive contains the two Windows executables."""
+from pathlib import Path
+from hashlib import sha256
+from zipfile import ZipFile
+
+archive = Path("dist/FocusPlayer-Windows-x64.zip")
+checksums = Path("dist/SHA256SUMS.txt")
+expected = {"FocusPlayer.exe", "FocusPlayer-Foco.exe", "LEIA-ME.txt"}
+
+assert archive.is_file() and archive.stat().st_size > 0, "Portable ZIP missing"
+with ZipFile(archive) as bundle:
+    assert bundle.testzip() is None, "Corrupt entry in portable ZIP"
+    names = set(bundle.namelist())
+    assert names == expected, f"Unexpected archive contents: {names ^ expected}"
+    for name in ("FocusPlayer.exe", "FocusPlayer-Foco.exe"):
+        data = bundle.read(name)
+        assert len(data) > 2048 and data[:2] == b"MZ", f"{name} is not a valid PE candidate"
+    readme = bundle.read("LEIA-ME.txt").decode("utf-8")
+    assert "nao garante bloqueio absoluto" in readme, "Required warning absent"
+
+sha = sha256(archive.read_bytes()).hexdigest()
+expected_line = f"{sha}  {archive.name}"
+assert checksums.read_text().strip() == expected_line, "SHA256 mismatch"
+print(f"Package verified: {archive.name}, both EXEs, README and SHA256.")
