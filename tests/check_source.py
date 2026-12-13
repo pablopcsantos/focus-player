@@ -18,3 +18,17 @@ assert "DwmSetWindowAttribute" in s
 assert "assets/focus-player.ico" in Path("CMakeLists.txt").read_text(encoding="utf-8")
 icon = Path("assets/focus-player.ico").read_bytes()
 assert icon[:4] == b"\x00\x00\x01\x00" and icon[4] >= 5
+
+# New interface must retain keyboard-accessible choice, quick minutes,
+# visible playback controls, and the non-shell Win32 desktop strategy.
+assert "ID_MODE_BASE" in s and "draw_mode_card" in s
+assert "quick_values[4]={15,25,45,60}" in s
+assert "ID_VOL_UP" in s and "ID_VOL_DOWN" in s and "ID_REWIND" in s
+assert "JOB_OBJECT_LIMIT_ACTIVE_PROCESS" in launcher
+assert "JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE" in launcher
+assert "CreateDesktopW" in launcher and "SwitchDesktop(original)" in launcher
+audit = Path("scripts/New-FocusAuditPolicy.ps1").read_text(encoding="utf-8")
+assert "EnforcementMode','AuditOnly" in audit
+assert "Get-LocalGroupMember" in audit and "Get-LocalUser" in audit
+assert "Set-AppLockerPolicy -XMLPolicy" not in audit  # never enforce in this phase
+print("Focus UI, recovery and audit-only policy checks passed")
