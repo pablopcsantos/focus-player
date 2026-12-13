@@ -22,9 +22,9 @@ with ZipFile(archive) as bundle:
     assert "Python 3.11+" in readme
     assert b"PySide6" in bundle.read("requirements.txt")
     icon_bytes = bundle.read("modern/assets/focus-player.ico")
-    assert icon_bytes[:4] == b"\\x00\\x00\\x01\\x00", "Invalid Windows icon header"
+    assert icon_bytes[:4] == b"\x00\x00\x01\x00", "Invalid Windows icon header"
     assert int.from_bytes(icon_bytes[4:6], "little") == 7, "Expected 7 icon sizes"
-    assert b"\\x89PNG\\r\\n\\x1a\\n" in icon_bytes, "Icon PNG frames absent"
+    assert b"\x89PNG\r\n\x1a\n" in icon_bytes, "Icon PNG frames absent"
 
 checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
 assert (Path("dist") / "SHA256SUMS-modern.txt").read_text(encoding="utf-8").strip() == f"{checksum}  {name}"
