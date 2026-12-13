@@ -16,7 +16,7 @@ with ZipFile(archive) as bundle:
         data = bundle.read(name)
         assert len(data) > 2048 and data[:2] == b"MZ", f"{name} is not a valid PE candidate"
     readme = bundle.read("LEIA-ME.txt").decode("utf-8")
-    assert "nao garante bloqueio absoluto" in readme, "Required warning absent"
+    assert "nao garante bloqueio absoluto" in readme.casefold(), "Required warning absent"
 
 sha = sha256(archive.read_bytes()).hexdigest()
 expected_line = f"{sha}  {archive.name}"
