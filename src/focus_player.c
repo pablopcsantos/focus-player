@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <wchar.h>
 #include <shlobj.h>
+#include <shellapi.h>
 #include <dwmapi.h>
 #include <commctrl.h>
 #include <math.h>
@@ -36,6 +37,7 @@ static HMODULE vlc_dll;
 static void *vlc, *mp;
 static HWND setup,edit,screen,modebox,video_window;
 static HWND pause_btn,minus_btn,reset_btn,plus_btn,exit_btn,speed_slider;
+static HWND hovered_button;
 static int rate_pct=100,slider_sync=0;
 static HWND rewind_btn,vol_down_btn,vol_up_btn;
 static const float speeds[]={0.25f,0.50f,0.75f,1.0f,1.25f,1.5f,1.75f,2.0f,2.5f,3.0f,4.0f};
@@ -214,7 +216,6 @@ static void show_speed_menu(void){
     else if(picked>=620&&picked<620+(int)(sizeof(speeds)/sizeof(speeds[0])))
         set_rate_percent((int)(speeds[picked-620]*100.0f+0.5f),0);
 }
-static HWND hovered_button;
 static COLORREF tone(COLORREF color,int d){
     int r=(int)GetRValue(color)+d,g=(int)GetGValue(color)+d,b=(int)GetBValue(color)+d;
     if(r<0)r=0;if(g<0)g=0;if(b<0)b=0;
