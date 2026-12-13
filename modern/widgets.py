@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QRadialGradient
 from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
     QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
-    QTabWidget, QGridLayout, QGroupBox,
+    QTabWidget, QComboBox, QGroupBox,
 )
 from PySide6.QtGui import QKeySequence
 
@@ -15,6 +15,10 @@ from .policy import (
 )
 from .theme import T
 from .windows import dark_titlebar
+from .i18n import (
+    LANGUAGES, normalized_language, translate,
+    default_exit_phrase, is_default_exit_phrase,
+)
 
 
 class GradientBackground(QWidget):
@@ -96,12 +100,15 @@ class ManualTextEdit(QPlainTextEdit):
 
 
 class ConfirmExitDialog(QDialog):
-    def __init__(self, parent=None, phrase: str = EXIT_PHRASE) -> None:
+    """Exige transcrição exata para uma saída deliberada, em qualquer idioma."""
+    def __init__(self, parent=None, phrase: str = EXIT_PHRASE, language: str = "pt-BR") -> None:
         super().__init__(parent)
         if not valid_exit_phrase(phrase):
-            raise ValueError("Frase de saída inválida")
+            raise ValueError("Invalid exit phrase")
+        self.language = normalized_language(language)
+        t = lambda key, **kw: translate(self.language, key, **kw)
         self.phrase = phrase
-        self.setWindowTitle("Encerrar antecipadamente · Focus Player")
+        self.setWindowTitle(t("dialog_exit_title"))
         self.setModal(True)
         self.setMinimumSize(590, 412)
         self.setObjectName("ExitDialog")
@@ -109,44 +116,40 @@ class ConfirmExitDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(28, 28, 28, 28)
         root.setSpacing(16)
-
-        eyebrow = QLabel("ENCERRAMENTO CONSCIENTE")
+        eyebrow = QLabel(t("exit_heading"))
         eyebrow.setObjectName("Eyebrow")
         root.addWidget(eyebrow)
-        title = QLabel("Deseja realmente interromper?")
+        title = QLabel(t("exit_question"))
         title.setObjectName("Title")
         root.addWidget(title)
-        explain = QLabel(
-            "Para sair antes do fim, digite integralmente a frase abaixo. "
-            "Copiar e colar não é permitido."
-        )
+        explain = QLabel(t("exit_explain"))
         explain.setObjectName("Muted")
         explain.setWordWrap(True)
         root.addWidget(explain)
 
-        phrase = QLabel(self.phrase)
-        phrase.setWordWrap(True)
-        phrase.setStyleSheet(
+        phrase_label = QLabel(self.phrase)
+        phrase_label.setWordWrap(True)
+        phrase_label.setStyleSheet(
             f"background:{T.card_raised}; border:1px solid {T.stroke}; "
             f"border-radius:14px; padding:16px; font-size:14px;"
         )
-        root.addWidget(phrase)
-
+        root.addWidget(phrase_label)
         self.typed = ManualTextEdit()
+        self.typed.setPlaceholderText(t("exit_placeholder"))
         self.typed.setFixedHeight(88)
         self.typed.textChanged.connect(self._validate)
         self.typed.submit_requested.connect(self._accept_validated)
         root.addWidget(self.typed)
-        self.status = QLabel("Digite a frase exatamente, incluindo acentos e pontuação.")
+        self.status = QLabel(t("exit_instruction"))
         self.status.setObjectName("Tiny")
         root.addWidget(self.status)
 
         actions = QHBoxLayout()
         actions.addStretch()
-        back = PillButton("Voltar ao vídeo", kind="secondary")
+        back = PillButton(t("back_to_video"))
         back.clicked.connect(self.reject)
         actions.addWidget(back)
-        self.confirm = PillButton("Encerrar sessão", glyph="exit", kind="danger")
+        self.confirm = PillButton(t("confirm_end"), glyph="exit", kind="danger")
         self.confirm.setEnabled(False)
         self.confirm.clicked.connect(self._accept_validated)
         actions.addWidget(self.confirm)
@@ -159,10 +162,7 @@ class ConfirmExitDialog(QDialog):
     def _validate(self) -> None:
         correct = self.typed.toPlainText() == self.phrase
         self.confirm.setEnabled(correct)
-        self.status.setText(
-            "Frase correta. O encerramento está liberado."
-            if correct else "A frase precisa corresponder exatamente ao texto acima."
-        )
+        self.status.setText(translate(self.language, "exit_valid" if correct else "exit_invalid"))
 
     def _accept_validated(self) -> None:
         if self.typed.toPlainText() == self.phrase:
@@ -170,135 +170,149 @@ class ConfirmExitDialog(QDialog):
 
 
 class SettingsDialog(QDialog):
-    """Frase editável e ajuda concisa sobre os modos do player Qt."""
-    def __init__(self, parent=None, phrase: str = EXIT_PHRASE):
+    """Idioma e frase persistidos apenas após Salvar."""
+    def __init__(self, parent=None, phrase: str = EXIT_PHRASE, language: str = "pt-BR"):
         super().__init__(parent)
-        self.setWindowTitle("Configurações · Focus Player")
-        self.setObjectName("ExitDialog")
-        self.setMinimumSize(670, 480)
-        self.resize(720, 530)
-        self.setStyleSheet(
-            "QDialog#ExitDialog {background: #141821; border: 1px solid #333B49;}"
-        )
+        self.language = normalized_language(language)
         self.saved_phrase = None
+        self.saved_language = None
+        self.setObjectName("ExitDialog")
+        self.setMinimumSize(620, 430)
+        self.resize(670, 470)
+        self.setStyleSheet("QDialog#ExitDialog {background: #141821; border: 1px solid #333B49;}")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(25, 22, 25, 22)
-        layout.setSpacing(14)
-        heading = QLabel("Configurações")
-        heading.setObjectName("Title")
-        layout.addWidget(heading)
+        layout.setSpacing(12)
+        self.heading = QLabel()
+        self.heading.setObjectName("Title")
+        layout.addWidget(self.heading)
 
         self.tabs = QTabWidget(self)
         self.tabs.setObjectName("SettingsTabs")
         layout.addWidget(self.tabs, 1)
-
-        phrase_tab = QWidget()
-        edit_layout = QVBoxLayout(phrase_tab)
-        edit_layout.setContentsMargins(17, 18, 17, 16)
-        edit_layout.setSpacing(11)
-        title = QLabel("Frase de encerramento antecipado")
-        title.setObjectName("Section")
-        edit_layout.addWidget(title)
+        general = QWidget()
+        form = QVBoxLayout(general)
+        form.setContentsMargins(17, 16, 17, 16)
+        form.setSpacing(10)
+        self.language_title = QLabel()
+        self.language_title.setObjectName("Section")
+        form.addWidget(self.language_title)
+        self.language_combo = QComboBox()
+        self.language_combo.setFixedHeight(45)
+        for key, display in LANGUAGES.items():
+            self.language_combo.addItem(display, key)
+        index = self.language_combo.findData(self.language)
+        self.language_combo.setCurrentIndex(index)
+        form.addWidget(self.language_combo)
+        self.phrase_title = QLabel()
+        self.phrase_title.setObjectName("Section")
+        form.addWidget(self.phrase_title)
         self.editor = QPlainTextEdit()
-        self.editor.setPlaceholderText("Texto que deverá ser digitado para encerrar…")
         self.editor.setPlainText(phrase)
         self.editor.textChanged.connect(self._validate)
-        self.editor.setMinimumHeight(130)
-        edit_layout.addWidget(self.editor, 1)
-        self.counter = QLabel("")
+        self.editor.setMinimumHeight(125)
+        form.addWidget(self.editor, 1)
+        self.counter = QLabel()
         self.counter.setObjectName("Tiny")
-        edit_layout.addWidget(self.counter)
-        rule = QLabel(
-            f"Entre {MIN_EXIT_PHRASE_LENGTH} e {MAX_EXIT_PHRASE_LENGTH} caracteres. "
-            "Espaços repetidos e quebras de linha serão convertidos em espaços simples."
-        )
-        rule.setWordWrap(True)
-        rule.setObjectName("Muted")
-        edit_layout.addWidget(rule)
-        self.tabs.addTab(phrase_tab, "Frase")
+        form.addWidget(self.counter)
+        self.rule = QLabel()
+        self.rule.setWordWrap(True)
+        self.rule.setObjectName("Muted")
+        form.addWidget(self.rule)
+        self.tabs.addTab(general, "")
 
-        explanations = QWidget()
-        help_layout = QVBoxLayout(explanations)
-        help_layout.setContentsMargins(17, 14, 17, 14)
-        help_layout.setSpacing(14)
-        modes = QGroupBox("Modos de concentração")
-        rows = QGridLayout(modes)
-        rows.setContentsMargins(15, 24, 15, 14)
-        rows.setVerticalSpacing(11)
-        rows.setHorizontalSpacing(14)
-        details = (
-            ("Normal", "Reprodução livre: pode avançar no vídeo, pausar e voltar. "
-                       "Sem tela sempre no topo. A duração não interrompe o vídeo."),
-            ("Leve", "Não permite pular partes ainda não assistidas. Pausa livre; "
-                     "sem sobreposição. A sessão termina ao completar a duração."),
-            ("Moderado", "Como o Leve, mas pede confirmação para pausar. "
-                         "Termina ao completar a duração configurada."),
-            ("Intenso", "Como o Moderado, em tela cheia sempre no topo. "
-                       "Permanece até o vídeo terminar, mesmo após a meta."),
-        )
-        self.mode_descriptions = {}
-        for row, (name, explanation) in enumerate(details):
-            badge = QLabel(name)
-            badge.setStyleSheet(
-                f"color: {T.accent}; font-size: 13px; font-weight: 700;"
-            )
-            badge.setMinimumWidth(82)
-            description = QLabel(explanation)
-            description.setObjectName("Muted")
-            description.setWordWrap(True)
-            rows.addWidget(badge, row, 0, Qt.AlignmentFlag.AlignTop)
-            rows.addWidget(description, row, 1)
-            self.mode_descriptions[name] = description
-        help_layout.addWidget(modes)
+        about = QWidget()
+        about_layout = QVBoxLayout(about)
+        about_layout.setContentsMargins(17, 15, 17, 15)
+        about_layout.setSpacing(12)
+        self.focus_title = QLabel()
+        self.focus_title.setObjectName("Section")
+        about_layout.addWidget(self.focus_title)
+        self.focus_detail = QLabel()
+        self.focus_detail.setObjectName("Muted")
+        self.focus_detail.setWordWrap(True)
+        about_layout.addWidget(self.focus_detail)
+        self.duration_title = QLabel()
+        self.duration_title.setObjectName("Section")
+        about_layout.addWidget(self.duration_title)
+        self.duration_detail = QLabel()
+        self.duration_detail.setObjectName("Muted")
+        self.duration_detail.setWordWrap(True)
+        about_layout.addWidget(self.duration_detail)
+        self.safety_detail = QLabel()
+        self.safety_detail.setObjectName("Tiny")
+        self.safety_detail.setWordWrap(True)
+        about_layout.addWidget(self.safety_detail)
+        about_layout.addStretch()
+        self.tabs.addTab(about, "")
 
-        goal = QGroupBox("Como funciona a Duração")
-        goal_layout = QVBoxLayout(goal)
-        goal_layout.setContentsMargins(15, 24, 15, 14)
-        help_text = QLabel(
-            "Conta apenas os minutos de reprodução efetiva; o tempo em pausa "
-            "não é contabilizado. Nos modos Leve e Moderado, o programa encerra "
-            "a sessão quando esse tempo é atingido. No modo Intenso, é apenas "
-            "uma meta: o vídeo continua até o final. No modo Normal, o valor "
-            "não limita a reprodução. Com 0 minuto, não há limite de tempo."
-        )
-        help_text.setObjectName("Muted")
-        help_text.setWordWrap(True)
-        goal_layout.addWidget(help_text)
-        help_layout.addWidget(goal)
-        help_layout.addStretch()
-        self.tabs.addTab(explanations, "Modos e duração")
-
-        controls = QHBoxLayout()
-        reset = PillButton("Restaurar frase padrão")
-        reset.clicked.connect(lambda: self.editor.setPlainText(EXIT_PHRASE))
-        controls.addWidget(reset)
-        controls.addStretch()
-        cancel = PillButton("Cancelar")
-        cancel.clicked.connect(self.reject)
-        controls.addWidget(cancel)
-        self.save_button = PillButton("Salvar frase", kind="primary")
+        actions = QHBoxLayout()
+        self.restore_button = PillButton()
+        self.restore_button.clicked.connect(self._restore_default)
+        actions.addWidget(self.restore_button)
+        actions.addStretch()
+        self.cancel_button = PillButton()
+        self.cancel_button.clicked.connect(self.reject)
+        actions.addWidget(self.cancel_button)
+        self.save_button = PillButton(kind="primary")
         self.save_button.clicked.connect(self._save)
-        controls.addWidget(self.save_button)
-        layout.addLayout(controls)
+        actions.addWidget(self.save_button)
+        layout.addLayout(actions)
+        self.language_combo.currentIndexChanged.connect(self._language_changed)
+        self._retranslate()
+
+    def _t(self, key: str, **kw) -> str:
+        return translate(self.language, key, **kw)
+
+    def _restore_default(self) -> None:
+        self.editor.setPlainText(default_exit_phrase(self.language))
+
+    def _language_changed(self, index: int) -> None:
+        new_lang = normalized_language(self.language_combo.itemData(index))
+        if new_lang == self.language:
+            return
+        current = normalize_exit_phrase(self.editor.toPlainText())
+        if is_default_exit_phrase(current):
+            self.editor.setPlainText(default_exit_phrase(new_lang))
+        self.language = new_lang
+        self._retranslate()
+
+    def _retranslate(self) -> None:
+        self.setWindowTitle(self._t("settings_title"))
+        self.heading.setText(self._t("settings"))
+        self.tabs.setTabText(0, self._t("general"))
+        self.tabs.setTabText(1, self._t("about"))
+        self.language_title.setText(self._t("language"))
+        self.phrase_title.setText(self._t("exit_phrase_label"))
+        self.editor.setPlaceholderText(self._t("phrase_placeholder"))
+        self.rule.setText(self._t("phrase_rule", min=MIN_EXIT_PHRASE_LENGTH, max=MAX_EXIT_PHRASE_LENGTH))
+        self.focus_title.setText(self._t("focus_explanation_title"))
+        self.focus_detail.setText(self._t("focus_explanation"))
+        self.duration_title.setText(self._t("duration_explanation_title"))
+        self.duration_detail.setText(self._t("duration_explanation"))
+        self.safety_detail.setText(self._t("safety_explanation"))
+        self.restore_button.setText(self._t("restore_phrase"))
+        self.cancel_button.setText(self._t("cancel"))
+        self.save_button.setText(self._t("save"))
         self._validate()
 
     def _candidate(self) -> str:
         return normalize_exit_phrase(self.editor.toPlainText())
 
     def _validate(self) -> None:
-        phrase = self._candidate()
-        valid = valid_exit_phrase(phrase)
-        self.counter.setText(
-            f"{len(phrase)} caracteres · " +
-            ("Pronta para salvar" if valid else
-             f"Use de {MIN_EXIT_PHRASE_LENGTH} a {MAX_EXIT_PHRASE_LENGTH} caracteres")
-        )
+        candidate = self._candidate()
+        valid = valid_exit_phrase(candidate)
+        self.counter.setText(self._t(
+            "phrase_ready" if valid else "phrase_length",
+            count=len(candidate), min=MIN_EXIT_PHRASE_LENGTH, max=MAX_EXIT_PHRASE_LENGTH
+        ))
         self.save_button.setEnabled(valid)
 
     def _save(self) -> None:
         candidate = self._candidate()
         if valid_exit_phrase(candidate):
             self.saved_phrase = candidate
+            self.saved_language = self.language
             self.accept()
 
     def showEvent(self, event):
