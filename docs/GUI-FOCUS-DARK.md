@@ -20,7 +20,7 @@ Esta especificação adapta os princípios do documento anexado `prompt_design_m
 
 ## Hierarquia de uso
 
-1. Tela inicial: selecionar vídeo, intensidade e meta em cartão lateral.
+1. Tela de preparação minimalista: selecionar vídeo, modo e duração no mesmo cartão central.
 2. Player: grande superfície de vídeo em preto, timeline, controles de áudio, legenda, taxa e ações secundárias.
 3. Encerrar: diálogo próprio, texto e digitação em campos escuros, confirmação desabilitada até a frase coincidir.
 
@@ -42,7 +42,7 @@ Esta especificação adapta os princípios do documento anexado `prompt_design_m
 
 ## Validação
 
-O job `modern-static` valida regras puras de foco, tokens, código e arquivos. O job `modern-package` produz o ZIP com lançador. O job Windows opcional deve validar importação e renderização de Qt em ambiente sem tela (screenshot) e gerar EXE pelo PyInstaller. **Não anunciar paridade funcional do isolamento antigo** até testes em Windows 11 Home com o usuário.
+Os jobs `modern-static` e `modern-gui-smoke` validam regras e exercitam a interface Qt, incluindo a janela de configurações, o botão Encerrar e a volta ao início após a confirmação. O smoke exporta `FocusPlayer-Modern-Preview.png` como artefato da CI.\n\nO job `modern-static` valida regras puras de foco, tokens, código e arquivos. O job `modern-package` produz o ZIP com lançador. O job Windows opcional deve validar importação e renderização de Qt em ambiente sem tela (screenshot) e gerar EXE pelo PyInstaller. **Não anunciar paridade funcional do isolamento antigo** até testes em Windows 11 Home com o usuário.
 
 ## Atualização — início reduzido e frase editável
 

@@ -9,7 +9,7 @@ Nova interface **grafite profundo**, baseada no prompt `prompt_design_moderno_py
 - Uma cor de destaque: verde-limão suave `#D7F178` com texto escuro.
 - Pílulas e cartões arredondados, fontes Segoe UI Variable/Segoe UI, ícones SVG outline consistentes.
 - QSS centralizado em `modern/theme.py`. Dimensões e cores reaproveitáveis, sem widgets Win32 antiquados e sem gradientes de botão exagerados.
-- Layout com sidebar, seleção de arquivo, metas e modos, área de vídeo predominante, barra de reprodução com ícones, progresso, faixa de áudio, legendas, velocidade e volume.
+- Tela de preparação minimalista com vídeo, modo, duração e iniciar; Histórico/Configurações no topo. Na reprodução, vídeo predominante com linha do tempo, velocidade, áudio e legendas.
 - Diálogo próprio para encerramento, exigindo reescrever a frase longa sem colagem.
 
 ## Como executar no Windows 11 Home
