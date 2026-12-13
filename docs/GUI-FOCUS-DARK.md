@@ -20,7 +20,7 @@ Esta especificação adapta os princípios do documento anexado `prompt_design_m
 
 ## Hierarquia de uso
 
-1. Tela de preparação minimalista: selecionar vídeo, modo e duração no mesmo cartão central.
+1. Tela de preparação **compacta**: selecionar vídeo, modo e duração no mesmo cartão, botão Iniciar e Configurações sem o título interno do aplicativo.
 2. Player: grande superfície de vídeo em preto, timeline, controles de áudio, legenda, taxa e ações secundárias.
 3. Encerrar: diálogo próprio, texto e digitação em campos escuros, confirmação desabilitada até a frase coincidir.
 
@@ -42,7 +42,7 @@ Esta especificação adapta os princípios do documento anexado `prompt_design_m
 
 ## Validação
 
-Os jobs `modern-static` e `modern-gui-smoke` validam regras e exercitam a interface Qt, incluindo a janela de configurações, o botão Encerrar e a volta ao início após a confirmação. O smoke exporta `FocusPlayer-Modern-Preview.png` como artefato da CI.\n\nO job `modern-static` valida regras puras de foco, tokens, código e arquivos. O job `modern-package` produz o ZIP com lançador. O job Windows opcional deve validar importação e renderização de Qt em ambiente sem tela (screenshot) e gerar EXE pelo PyInstaller. **Não anunciar paridade funcional do isolamento antigo** até testes em Windows 11 Home com o usuário.
+Os jobs `modern-static` e `modern-gui-smoke` validam regras e exercitam a interface Qt, incluindo a janela de configurações, o botão Encerrar e a volta ao início após a confirmação. O smoke exporta `FocusPlayer-Modern-Preview.png` como artefato da CI.\n\nA página Histórico foi removida da versão Qt. A janela abre em tamanho reduzido (aproximadamente 615 × 316 px); expandir ou maximizar é reservado à reprodução. O ícone gráfico principal é gerado por `scripts/build_icon.py` com a mesma paleta da GUI, em resoluções de 16 a 256 px. A ação Configurações utiliza ícone próprio com controles deslizantes, em lugar da engrenagem anterior.\n\nO job `modern-static` valida regras puras de foco, tokens, código e arquivos. O job `modern-package` produz o ZIP com lançador. O job Windows opcional deve validar importação e renderização de Qt em ambiente sem tela (screenshot) e gerar EXE pelo PyInstaller. **Não anunciar paridade funcional do isolamento antigo** até testes em Windows 11 Home com o usuário.
 
 ## Atualização — início reduzido e frase editável
 
@@ -54,3 +54,7 @@ Em **Configurações**, escolha a frase de encerramento antecipado. Pode editá-
 
 **Segurança:** a frase dificulta a saída impulsiva, mas não bloqueia Ctrl+Alt+Del nem a recuperação do Windows. A tela de Configurações não pode ser aberta com uma sessão em andamento.
 
+
+## Ajuda dentro de Configurações
+
+A janela Configurações contém duas abas, **Frase** e **Modos e duração**. A aba informativa diferencia Normal, Leve, Moderado e Intenso de acordo com a implementação de `modern/policy.py`. Os modos Leve e Moderado terminam ao completar o tempo efetivamente assistido configurado; o Intenso não interrompe o vídeo por atingir a meta. No modo Moderado ou Intenso, pausar exige confirmação. Valor 0 deixa a reprodução continuar até o fim.

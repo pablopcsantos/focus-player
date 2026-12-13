@@ -125,3 +125,9 @@ Em **Configurações**, escolha a frase de encerramento antecipado. Pode editá-
 
 **Segurança:** a frase dificulta a saída impulsiva, mas não bloqueia Ctrl+Alt+Del nem a recuperação do Windows. A tela de Configurações não pode ser aberta com uma sessão em andamento.
 
+
+## Interface Qt compacta e configuração dos modos
+
+O **Focus Player Modern** abre em janela pequena (~615 × 316 px, sujeita ao escalonamento de tela), sem título repetido na página e **sem a funcionalidade Histórico**. Permanecem: selecionar vídeo, modo, duração, iniciar e Configurações (ícone de sliders). O player se expande na reprodução e restaura a pequena janela ao terminar. Configurações possui abas **Frase** e **Modos e duração**, com explicações específicas dos quatro modos e do tratamento do tempo.
+
+**Identidade visual:** `assets/focus-player.svg` usa grafite `#151922`, lima suave `#D7F178` e `#F2F3F5`; `scripts/build_icon.py` gera o ICO multirresolução para os artefatos. Os executáveis antigos continuam na CI separados do frontend Qt.
