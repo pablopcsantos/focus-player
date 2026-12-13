@@ -42,3 +42,9 @@ O arquivo gerado não é instalável com segurança sem testes: apps e serviços
 ### Próximo critério de conclusão
 
 A funcionalidade principal só será considerada concluída quando o Windows 11 Home alvo comprovar que a conta dedicada inicia e reproduz o vídeo, que as tentativas de executar programas não autorizados são barradas (incluindo métodos indiretos), que o acesso às pastas é limitado, e que a recuperação administrativa funciona após reinício e falhas do player.
+
+## Limitação temporal da política por usuário
+
+A eventual imposição desta regra AppLocker afetaria **a conta de estudos enquanto ela estivesse em uso, inclusive antes e depois da reprodução**. Não existe ainda um mecanismo no Focus Player que habilite e desabilite políticas apenas enquanto o vídeo toca. Uma alteração automática de política exigiria um componente administrativo separado, autenticado e com recuperação garantida; não se deve acoplar alteração global de segurança ao cronômetro do player sem esses controles.
+
+O fluxo inicialmente sugerido é usar **conta padrão de estudos permanentemente restrita** para reprodução e **conta habitual/administrativa separada** para atividades convencionais. Essa arquitetura não é o mesmo que bloquear todo o computador ao apertar "Iniciar" e está sujeita a validação no Windows Home.
