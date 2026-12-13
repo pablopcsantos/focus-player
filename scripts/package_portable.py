@@ -31,7 +31,8 @@ disponivel para recuperacao do Windows.
 FUNCOES VLC: linha do tempo com posicao e duracao real, reproduzir,
 pausar, retroceder, volume 0-200%, mute, faixas de audio, legendas
 embutidas, legendas externas (*.srt/*.ass) no modo nao intenso,
-captura de imagem (F12) em Imagens/FocusPlayer, navegacao de
+captura de imagem (F12) em Imagens/FocusPlayer, proporcao 16:9/4:3,
+atraso de legenda +/- 0,1s, navegacao de
 capitulos (Page Up/Down) e tela cheia (F11) no modo normal.
 Durante foco, seek apenas permite voltar ou ir ate o ponto ja
 assistido. Avanco por capitulo tambem fica restrito no modo foco.
@@ -65,6 +66,7 @@ archive=root/"FocusPlayer-Windows-x64.zip"
 with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
     for f in files:z.write(f,f.name)
     z.write("assets/focus-player.ico","FocusPlayer.ico")
+    z.write("docs/TESTES-WINDOWS-HOME.md","TESTES-WINDOWS-HOME.md")
     z.write("scripts/Diagnostico-ControleApps.ps1","Ferramentas/Diagnostico-ControleApps.ps1")
     z.write("scripts/Diagnosticar-FocusPlayer.cmd","Diagnosticar-FocusPlayer.cmd")
     z.write("scripts/Verificar-Politicas-Windows.ps1","Ferramentas/Verificar-Politicas-Windows.ps1")

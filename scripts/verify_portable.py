@@ -5,7 +5,7 @@ from zipfile import ZipFile
 
 archive = Path("dist/FocusPlayer-Windows-x64.zip")
 checksums = Path("dist/SHA256SUMS.txt")
-expected = {"FocusPlayer.exe", "FocusPlayer-Foco.exe", "FocusPlayer.ico", "LEIA-ME.txt", "Diagnosticar-FocusPlayer.cmd", "Ferramentas/Verificar-Politicas-Windows.ps1", "Ferramentas/DIAGNOSTICO-WINDOWS-11-HOME.md",
+expected = {"FocusPlayer.exe", "FocusPlayer-Foco.exe", "FocusPlayer.ico", "LEIA-ME.txt", "TESTES-WINDOWS-HOME.md", "Diagnosticar-FocusPlayer.cmd", "Ferramentas/Verificar-Politicas-Windows.ps1", "Ferramentas/DIAGNOSTICO-WINDOWS-11-HOME.md",
             "Ferramentas/Diagnostico-ControleApps.ps1", "Ferramentas/New-FocusAuditPolicy.ps1",
             "Ferramentas/APPLOCKER-AUDITORIA.md", "Ferramentas/Test-FocusAuditPolicy.ps1",
             "Ferramentas/New-FocusStrictAuditPolicy.ps1", "Ferramentas/Get-FocusAppLockerEvents.ps1",
