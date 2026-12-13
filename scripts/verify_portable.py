@@ -21,7 +21,7 @@ with ZipFile(archive) as bundle:
     assert "EnforcementMode','AuditOnly" in audit, "AppLocker policy must be audit-only"
     # Reject a direct policy application statement, leaving ordinary documentation alone.
     import re
-    assert re.search(r"(?im)^\\s*(?:&\\s*)?(?:Set-AppLockerPolicy|Import-AppLockerPolicy)\\s", audit) is None, (
+    assert re.search(r"(?im)^\s*(?:&\s*)?(?:Set-AppLockerPolicy|Import-AppLockerPolicy)\s", audit) is None, (
         "AppLocker generator must never apply a policy"
     )
     icon = bundle.read("FocusPlayer.ico")
