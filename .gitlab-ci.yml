@@ -55,3 +55,49 @@ gitlab-release:
   script:
     - glab auth login --hostname "$CI_SERVER_HOST" --job-token "$CI_JOB_TOKEN"
     - glab release create "$CI_COMMIT_TAG" --notes "Versão de desenvolvimento do Focus Player para Windows x64. O arquivo portátil requer libVLC 3.x x64 instalada; o modo de desktop separado reduz distrações, mas não garante bloqueio completo de aplicativos. Consulte o LEIA-ME.txt." --use-package-registry=false dist/FocusPlayer-Windows-x64.zip dist/SHA256SUMS.txt
+
+# A UI moderna é independente dos executáveis Win32 existentes.
+modern-static:
+  stage: validate
+  image: python:3.12-alpine
+  script:
+    - python -m compileall -q modern focus_modern.py scripts/package_modern.py scripts/verify_modern.py
+    - python -m unittest discover -s tests -p 'test_modern_*.py' -v
+
+modern-package:
+  stage: package
+  image: python:3.12-alpine
+  needs:
+    - job: modern-static
+  script:
+    - python scripts/package_modern.py
+    - python scripts/verify_modern.py
+  artifacts:
+    paths:
+      - dist/FocusPlayer-Modern-Qt-Preview.zip
+      - dist/SHA256SUMS-modern.txt
+    expire_in: 90 days
+
+# Build Windows opcional, não bloqueia o pipeline principal.
+# O runner Windows do GitLab.com ainda é beta; requer dependências grandes.
+modern-windows-exe:
+  stage: package
+  tags:
+    - saas-windows-medium-amd64
+  needs:
+    - job: modern-static
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  allow_failure: true
+  script:
+    - python --version
+    - python -m pip install --disable-pip-version-check --upgrade pip
+    - python -m pip install --disable-pip-version-check -r modern/requirements.txt "pyinstaller>=6.10,<7"
+    - python -m PyInstaller --noconfirm --clean --onefile --windowed --name FocusPlayer-Modern --icon assets/focus-player.ico --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
+    - if (!(Test-Path "dist/FocusPlayer-Modern.exe")) { throw "EXE ausente" }
+    - Write-Output "EXE moderno construido; requer VLC 3.x x64 instalado no Windows."
+  artifacts:
+    paths:
+      - dist/FocusPlayer-Modern.exe
+    expire_in: 30 days
