@@ -65,6 +65,38 @@ static INT_PTR CALLBACK exit_dialog_proc(HWND dialog,UINT msg,WPARAM w,LPARAM l)
             SetFocus(edit);
             return FALSE;
         }
+        case WM_ERASEBKGND:{
+            RECT r;GetClientRect(dialog,&r);
+            HDC dc=(HDC)w;
+            if(dark_brush)FillRect(dc,&r,dark_brush);
+            else FillRect(dc,&r,(HBRUSH)GetStockObject(BLACK_BRUSH));
+            return TRUE;
+        }
+        case WM_DRAWITEM:{
+            DRAWITEMSTRUCT *d=(DRAWITEMSTRUCT*)l;
+            if(!d || (d->CtlID!=IDOK && d->CtlID!=IDCANCEL))break;
+            BOOL disabled=(d->itemState&ODS_DISABLED)!=0;
+            COLORREF fill=d->CtlID==IDOK?RGB(15,156,144):RGB(38,54,77);
+            if(disabled)fill=RGB(46,57,72);
+            else if(d->itemState&ODS_SELECTED)fill=d->CtlID==IDOK?RGB(13,112,107):RGB(31,43,64);
+            RECT rect=d->rcItem;
+            HBRUSH brush=CreateSolidBrush(fill);
+            HPEN outline=CreatePen(PS_SOLID,1,disabled?RGB(60,72,84):RGB(76,124,132));
+            HGDIOBJ oldb=SelectObject(d->hDC,brush),oldp=SelectObject(d->hDC,outline);
+            RoundRect(d->hDC,rect.left+1,rect.top+1,rect.right-1,rect.bottom-1,14,14);
+            SelectObject(d->hDC,oldb);SelectObject(d->hDC,oldp);
+            DeleteObject(brush);DeleteObject(outline);
+            SetBkMode(d->hDC,TRANSPARENT);
+            SetTextColor(d->hDC,disabled?RGB(146,157,172):RGB(248,252,255));
+            HFONT oldfont=(HFONT)SelectObject(d->hDC,dialog_font);
+            WCHAR title[80];GetWindowTextW(d->hwndItem,title,80);
+            DrawTextW(d->hDC,title,-1,&rect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            SelectObject(d->hDC,oldfont);
+            if(d->itemState&ODS_FOCUS){
+                RECT focus=rect;InflateRect(&focus,-5,-5);DrawFocusRect(d->hDC,&focus);
+            }
+            return TRUE;
+        }
         case WM_COMMAND:{
             int id=LOWORD(w);
             if(id==IDC_EXIT_TEXT&&HIWORD(w)==EN_CHANGE){check_phrase(dialog);return TRUE;}
