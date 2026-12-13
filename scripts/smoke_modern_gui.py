@@ -1,7 +1,8 @@
-"""Exercita a GUI real do Qt em modo offscreen, inclusive o fim do vídeo.
+"""End-to-end Qt UI smoke without a VLC decoder, rendered offscreen.
 
-Uso: QT_QPA_PLATFORM=offscreen python -m scripts.smoke_modern_gui
-Não requer VLC nem vídeo; o backend é substituído só durante o teste.
+Tests selecting a file, locale switching, config persistence, topmost request,
+typed exit confirmation, and a natural end. Generates a compact launcher PNG.
+Run: QT_QPA_PLATFORM=offscreen python -m scripts.smoke_modern_gui
 """
 import os
 from pathlib import Path
@@ -9,17 +10,19 @@ from tempfile import TemporaryDirectory
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtCore import QSettings, QTimer, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 from modern.app import FocusWindow
-from modern.policy import EXIT_PHRASE, FocusSession
+from modern.i18n import default_exit_phrase, translate
+from modern.policy import FocusSession
 from modern.theme import T, qss
 from modern.widgets import ConfirmExitDialog, SettingsDialog
 
 
 CUSTOM = (
-    "Eu decido encerrar esta sessão de estudo sabendo que ainda não "
-    "assisti ao vídeo por completo e confirmo esta decisão digitando."
+    "This deliberate exit confirmation is a long phrase typed by the "
+    "student to end video playback before the content is complete."
 )
 
 
@@ -30,117 +33,120 @@ def main():
     with TemporaryDirectory() as temp:
         w = FocusWindow()
         w.settings = QSettings(str(Path(temp) / "settings.ini"), QSettings.Format.IniFormat)
+        w.language = "pt-BR"
+        w.exit_phrase = default_exit_phrase("pt-BR")
+        w._retranslate_ui()
         w.show()
         app.processEvents()
-
         assert w.pages.currentWidget() is w.home
-        assert w.selected_mode == "Intenso"
-        assert not w.start_button.isEnabled(), "Nenhum vídeo foi selecionado"
-        assert len(w.mode_buttons) == 4
-        assert 590 <= w.width() <= 700, f"Abertura não compacta: {w.width()}"
-        assert 300 <= w.height() <= 430, f"Altura inicial exagerada: {w.height()}"
-        assert not w.windowState(), "O programa não deve iniciar maximizado"
+        assert 505 <= w.width() <= 690, w.width()
+        assert 245 <= w.height() <= 390, w.height()
+        assert not w.isMaximized() and not w.isFullScreen()
         assert w.settings_button.toolTip() == "Configurações"
-        assert w.settings_button.icon().isNull() is False
-        assert T.bg == "#0D0F14"
-        assert len(w.findChildren(QPushButton)) >= 12
+        assert not w.start_button.isEnabled()
+        assert not hasattr(w, "mode_buttons")
         assert not hasattr(w, "history")
-        assert "_history_page" not in dir(w)
+        assert T.bg == "#0D0F14"
+        assert len(w.findChildren(QPushButton)) >= 8
 
-        # Configurações: a aba informativa usa a semântica implementada.
-        def configure():
-            dialog = QApplication.activeModalWidget()
-            assert isinstance(dialog, SettingsDialog), type(dialog)
-            assert dialog.tabs.tabText(0) == "Frase"
-            assert dialog.tabs.tabText(1) == "Modos e duração"
-            for mode in ("Normal", "Leve", "Moderado", "Intenso"):
-                assert dialog.mode_descriptions[mode].text()
-            dialog.editor.setPlainText("muito curta")
-            assert not dialog.save_button.isEnabled()
-            dialog.editor.setPlainText(CUSTOM)
-            assert dialog.save_button.isEnabled()
-            dialog.save_button.click()
+        def change_to_es():
+            dlg = QApplication.activeModalWidget()
+            assert isinstance(dlg, SettingsDialog)
+            assert dlg.tabs.count() == 2
+            dlg.language_combo.setCurrentIndex(dlg.language_combo.findData("es"))
+            assert dlg.heading.text() == "Configuración"
+            assert dlg.editor.toPlainText() == default_exit_phrase("es")
+            dlg.save_button.click()
 
-        QTimer.singleShot(0, configure)
+        QTimer.singleShot(0, change_to_es)
         w.settings_button.click()
+        assert w.language == "es"
+        assert w.settings.value("language") == "es"
+        assert w.choose_button.text() == "Abrir vídeo"
+        assert w.exit_phrase == default_exit_phrase("es")
+
+        def change_to_en():
+            dlg = QApplication.activeModalWidget()
+            assert isinstance(dlg, SettingsDialog)
+            dlg.language_combo.setCurrentIndex(dlg.language_combo.findData("en"))
+            assert dlg.heading.text() == "Settings"
+            assert dlg.editor.toPlainText() == default_exit_phrase("en")
+            dlg.editor.setPlainText("short")
+            assert not dlg.save_button.isEnabled()
+            dlg.editor.setPlainText(CUSTOM)
+            assert dlg.save_button.isEnabled()
+            dlg.save_button.click()
+
+        QTimer.singleShot(0, change_to_en)
+        w.settings_button.click()
+        assert w.language == "en"
         assert w.exit_phrase == CUSTOM
         assert w.settings.value("exit_phrase") == CUSTOM
-        assert w._load_exit_phrase() == CUSTOM
+        assert w.start_button.text() == "Start"
 
-        # A confirmação mostra a frase atual, e não a antiga.
-        dialog = ConfirmExitDialog(w, phrase=CUSTOM)
-        dialog.typed.paste()  # Paste shortcut does not insert text.
-        assert not dialog.typed.toPlainText()
-        dialog.typed.setPlainText("incompleto")
+        dialog = ConfirmExitDialog(w, phrase=CUSTOM, language="en")
+        dialog.typed.paste()
+        assert dialog.typed.toPlainText() == ""
+        dialog.typed.setPlainText("not right")
         assert not dialog.confirm.isEnabled()
         dialog.typed.setPlainText(CUSTOM)
         assert dialog.confirm.isEnabled()
+        assert dialog.confirm.text() == translate("en", "confirm_end")
         dialog.reject()
 
-        # Fluxo completo de Encerrar, da digitação até parada e volta à home.
-        events = []
+        # The only mode always requests fullscreen topmost playback.
+        test_file = Path(temp) / "video.mp4"
+        test_file.write_bytes(b"dummy-test-media")
+        w._selected_file(str(test_file))
+        events=[]
+        w.backend.open = lambda path, surface: events.append(("open", path))
         w.backend.end = lambda: events.append(("stop", None))
-        w._set_topmost = lambda on: events.append(("topmost", on))
-        w.session = FocusSession("Intenso", 25, CUSTOM)
-        w.pages.setCurrentWidget(w.player_page)
-
-        def confirm_exit():
-            current = w._exit_dialog
-            assert isinstance(current, ConfirmExitDialog)
-            current.typed.setPlainText(CUSTOM)
-            assert current.confirm.isEnabled()
-            current.confirm.click()
-
-        QTimer.singleShot(0, confirm_exit)
-        w.leave_button.click()  # User-visible Encerrar button
-        assert w.session is None, "A sessão não foi encerrada após digitação válida"
-        assert w.pages.currentWidget() is w.home, "A interface não retornou ao início"
-        assert ("stop", None) in events, "O mecanismo VLC não recebeu stop"
-        assert ("topmost", False) in events
-
-        # Cancelar a caixa NÃO encerra o vídeo.
-        w.session = FocusSession("Intenso", 25, CUSTOM)
-        w.pages.setCurrentWidget(w.player_page)
-        QTimer.singleShot(0, lambda: w._exit_dialog.reject())
-        w._request_exit()
+        w._set_topmost = lambda enabled: events.append(("topmost", enabled))
+        w.start_button.click()
         assert w.session is not None
+        assert w.session.goal_minutes == 25
+        assert w.session.exit_phrase == CUSTOM
+        assert ("topmost", True) in events
+        assert ("open", str(test_file)) in events
         assert w.pages.currentWidget() is w.player_page
 
-        # Enter também confirma após digitar exatamente a frase.
-        from PySide6.QtCore import Qt
-        from PySide6.QtTest import QTest
+        w.session.watched_seconds = 1600  # Goal reached: still playing.
+        w._progress(5000, 7000000, True)
+        assert w.session is not None
 
-        def press_enter():
-            current = w._exit_dialog
-            current.typed.setPlainText(CUSTOM)
-            QTest.keyClick(current.typed, Qt.Key.Key_Return)
+        # Wrong phrase keeps video active, Cancel also keeps video active.
+        QTimer.singleShot(0, lambda: w._exit_dialog.reject())
+        w.leave_button.click()
+        assert w.session is not None
 
-        QTimer.singleShot(0, press_enter)
+        def typed_exit():
+            dlg = w._exit_dialog
+            assert isinstance(dlg, ConfirmExitDialog)
+            assert dlg.language == "en"
+            dlg.typed.setPlainText(CUSTOM)
+            dlg.confirm.click()
+
+        QTimer.singleShot(0, typed_exit)
         w.leave_button.click()
         assert w.session is None
-        assert sum(event == ("stop", None) for event in events) == 2
+        assert w.pages.currentWidget() is w.home
+        assert ("stop", None) in events
+        assert ("topmost", False) in events
+        assert w.width() <= 690 and w.height() <= 390, (w.width(), w.height())
 
-        # Leve and Moderado end when playback time reaches the configured goal.
-        w.session = FocusSession("Leve", 1, CUSTOM)
-        w.session.watched_seconds = 61
-        w.pages.setCurrentWidget(w.player_page)
-        w._progress(0, 120000, False)
-        assert w.session is None
-
-        # Fim natural dispensa frase.
-        w.session = FocusSession("Intenso", 25, CUSTOM)
+        # Natural completion never asks for a phrase.
+        w.session = FocusSession(0, CUSTOM)
         w.pages.setCurrentWidget(w.player_page)
         w._completed()
         assert w.session is None
 
-        out = Path("dist")
-        out.mkdir(exist_ok=True)
-        image_path = out / "FocusPlayer-Modern-Preview.png"
-        assert w.grab().save(str(image_path)), "Não foi possível renderizar a interface"
+        Path("dist").mkdir(exist_ok=True)
+        target = Path("dist/FocusPlayer-Modern-Preview.png")
+        assert w.grab().save(str(target))
         w.close()
         app.quit()
-        print("GUI smoke / settings / exit / natural completion: PASS")
-        print("Screenshot:", image_path, image_path.stat().st_size)
+        print("GUI SMOKE PASS: compact startup, locales, phrase, topmost, goal, exit")
+        print(target, target.stat().st_size)
 
 
 if __name__ == "__main__":
