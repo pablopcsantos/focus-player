@@ -34,6 +34,10 @@
  X(int64_t,media_player_get_time,(void*)) \
  X(int64_t,media_player_get_length,(void*)) \
  X(int,media_player_is_seekable,(void*)) \
+ X(int,media_player_get_chapter_count,(void*)) \
+ X(int,media_player_get_chapter,(void*)) \
+ X(void,media_player_set_chapter,(void*,int)) \
+ X(int,video_take_snapshot,(void*,unsigned,const char*,unsigned,unsigned)) \
  X(void,media_player_set_time,(void*,int64_t)) \
  X(float,media_player_get_rate,(void*)) \
  X(int,media_player_set_rate,(void*,float)) \
@@ -50,17 +54,20 @@ static HMODULE vlc_dll;
 static void *vlc, *mp;
 static HWND setup,edit,screen,modebox,video_window;
 static HWND pause_btn,minus_btn,reset_btn,plus_btn,exit_btn,speed_slider;
-static HWND timeline_slider,timeline_label,volume_slider,mute_btn,audio_btn,subtitle_btn;
+static HWND timeline_slider,timeline_label,volume_slider,mute_btn,audio_btn,subtitle_btn,options_btn;
 static HWND hovered_button;
 static int rate_pct=100,slider_sync=0,timeline_sync=0,timeline_drag=0;
 static int64_t media_length=0;
+static int window_fullscreen=0;
+static DWORD window_style;
+static WINDOWPLACEMENT window_placement={sizeof(WINDOWPLACEMENT)};
 static HWND rewind_btn,vol_down_btn,vol_up_btn;
 static const float speeds[]={0.25f,0.50f,0.75f,1.0f,1.25f,1.5f,1.75f,2.0f,2.5f,3.0f,4.0f};
 static int speed_idx=3,needs_speed=0,focus_dedicated=0;
 static WCHAR focus_file[MAX_PATH];
 enum { ID_PAUSE=101,ID_SLOWER=102,ID_RATE=103,ID_FASTER=104,ID_EXIT=105,
        ID_REWIND=106,ID_VOL_DOWN=107,ID_VOL_UP=108,ID_RATE_SLIDER=109,
-       ID_TIMELINE=110,ID_VOLUME=111,ID_MUTE=112,ID_AUDIO=113,ID_SUBS=114 };
+       ID_TIMELINE=110,ID_VOLUME=111,ID_MUTE=112,ID_AUDIO=113,ID_SUBS=114,ID_OPTIONS=115 };
 static int mode,paused,interruptions,lost_focus,overlay_mode;
 static int64_t limit,watched,maxpos,waited;
 static ULONGLONG last;
@@ -169,7 +176,7 @@ static void finish(const WCHAR *msg){
         DestroyWindow(screen);screen=NULL;video_window=NULL;
         pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
         rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
-        timeline_slider=timeline_label=volume_slider=mute_btn=audio_btn=subtitle_btn=NULL;
+        timeline_slider=timeline_label=volume_slider=mute_btn=audio_btn=subtitle_btn=options_btn=NULL;
         hovered_button=NULL;}
     overlay_mode=0;
     if(!focus_dedicated)ShowWindow(setup,SW_SHOW);
@@ -423,6 +430,82 @@ static void choose_media_track(int subtitle){
                              L"Focus Player",MB_ICONWARNING);
     }else if(choice==ID_TRACK_EXTERNAL)load_external_subtitles();
 }
+static void toggle_fullscreen(void){
+    if(!screen||overlay_mode)return;
+    if(!window_fullscreen){
+        window_placement.length=sizeof(window_placement);
+        if(!GetWindowPlacement(screen,&window_placement))return;
+        window_style=(DWORD)GetWindowLongPtrW(screen,GWL_STYLE);
+        SetWindowLongPtrW(screen,GWL_STYLE,(window_style&~WS_OVERLAPPEDWINDOW)|WS_POPUP);
+        SetWindowPos(screen,NULL,
+            GetSystemMetrics(SM_XVIRTUALSCREEN),GetSystemMetrics(SM_YVIRTUALSCREEN),
+            GetSystemMetrics(SM_CXVIRTUALSCREEN),GetSystemMetrics(SM_CYVIRTUALSCREEN),
+            SWP_NOZORDER|SWP_FRAMECHANGED|SWP_NOACTIVATE);
+        window_fullscreen=1;
+    }else{
+        SetWindowLongPtrW(screen,GWL_STYLE,window_style);
+        SetWindowPlacement(screen,&window_placement);
+        SetWindowPos(screen,NULL,0,0,0,0,
+                     SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED|SWP_NOACTIVATE);
+        window_fullscreen=0;
+    }
+}
+static void take_video_snapshot(void){
+    if(!mp)return;
+    WCHAR folder[MAX_PATH],path[MAX_PATH];
+    if(SHGetFolderPathW(NULL,CSIDL_MYPICTURES|CSIDL_FLAG_CREATE,NULL,SHGFP_TYPE_CURRENT,folder)!=S_OK)
+        return;
+    if(wcslen(folder)>MAX_PATH-90)return;
+    swprintf(path,MAX_PATH,L"%ls\\FocusPlayer",folder);
+    if(!CreateDirectoryW(path,NULL)&&GetLastError()!=ERROR_ALREADY_EXISTS)return;
+    SYSTEMTIME now;GetLocalTime(&now);
+    WCHAR target[MAX_PATH];
+    swprintf(target,MAX_PATH,L"%ls\\Captura-%04u%02u%02u-%02u%02u%02u-%llu.png",
+        path,now.wYear,now.wMonth,now.wDay,now.wHour,now.wMinute,now.wSecond,
+        (unsigned long long)(GetTickCount64()%100000));
+    char utf8[MAX_PATH*4]={0};
+    if(!WideCharToMultiByte(CP_UTF8,0,target,-1,utf8,sizeof(utf8),NULL,NULL))return;
+    if(v_video_take_snapshot(mp,0,utf8,0,0)==0)
+        MessageBoxW(screen,L"Imagem capturada na pasta Imagens\\FocusPlayer.",
+                    L"Captura de quadro",MB_OK|MB_ICONINFORMATION);
+    else
+        MessageBoxW(screen,L"Não foi possível capturar um quadro deste vídeo.",
+                    L"Captura de quadro",MB_OK|MB_ICONWARNING);
+}
+static void move_chapter(int delta){
+    if(!mp)return;
+    int count=v_media_player_get_chapter_count(mp);
+    int current=v_media_player_get_chapter(mp);
+    if(count<=0||current<0)return;
+    if(mode!=0&&delta>0)return; /* no skipping forward in focus modes */
+    int next=current+delta;
+    if(next>=0&&next<count)v_media_player_set_chapter(mp,next);
+}
+static void show_options_menu(void){
+    if(!mp||!options_btn)return;
+    HMENU menu=CreatePopupMenu();if(!menu)return;
+    AppendMenuW(menu,MF_STRING|(overlay_mode?MF_GRAYED:0),1301,
+                window_fullscreen?L"Sair da tela cheia  (F11)":L"Tela cheia  (F11)");
+    AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+    AppendMenuW(menu,MF_STRING,1302,L"Salvar quadro como imagem  (F12)");
+    int chapters=v_media_player_get_chapter_count(mp);
+    if(chapters>1){
+        AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+        AppendMenuW(menu,MF_STRING,1303,L"Capítulo anterior  (Page Up)");
+        AppendMenuW(menu,MF_STRING|(mode!=0?MF_GRAYED:0),1304,
+                    L"Próximo capítulo  (Page Down)");
+    }
+    RECT rect;GetWindowRect(options_btn,&rect);
+    int choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTALIGN|TPM_TOPALIGN,
+                              rect.right,rect.bottom,0,screen,NULL);
+    DestroyMenu(menu);
+    switch(choice){
+        case 1301:toggle_fullscreen();break;
+        case 1302:take_video_snapshot();break;
+        case 1303:move_chapter(-1);break;
+        case 1304:move_chapter(1);break;
+    }
+}
 static void update_timeline_label(int64_t elapsed,int64_t total){
     if(!timeline_label)return;
     if(elapsed<0)elapsed=0;if(total<0)total=0;
@@ -524,6 +607,9 @@ static void key(WPARAM v){
     if(v==VK_ADD||v==VK_OEM_6)change_speed(1);
     if(v==VK_OEM_MINUS||v==VK_SUBTRACT||v==VK_OEM_4)change_speed(-1);
     if(v==VK_OEM_NEC_EQUAL)set_rate_percent(100,0);
+    if(v==VK_PRIOR)move_chapter(-1);
+    if(v==VK_NEXT)move_chapter(1);
+    if(v==VK_F12)take_video_snapshot();
 }
 static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_TIMER){tick();return 0;}
@@ -612,6 +698,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             case ID_VOL_UP:key(VK_UP);update_playback_controls();break;
             case ID_AUDIO:choose_media_track(0);break;
             case ID_SUBS:choose_media_track(1);break;
+            case ID_OPTIONS:show_options_menu();break;
             case ID_MUTE:
                 v_audio_set_mute(mp,!v_audio_get_mute(mp));
                 update_playback_controls();break;
@@ -670,6 +757,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             MoveWindow(mute_btn,592,y,68,40,TRUE);
             MoveWindow(volume_slider,670,y+5,135,30,TRUE);
             MoveWindow(exit_btn,right-193,y,172,40,TRUE);
+            MoveWindow(options_btn,right-368,bottom-175,106,33,TRUE);
             MoveWindow(audio_btn,right-253,bottom-175,108,33,TRUE);
             MoveWindow(subtitle_btn,right-137,bottom-175,117,33,TRUE);
             /* Legacy volume +/- buttons: keyboard arrows/volume slider
@@ -684,6 +772,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     /* All voluntary exit paths use the same deliberate typed confirmation.
        Ctrl+Alt+Del and Windows recovery remain available outside this app. */
     if(m==WM_KEYDOWN&&mp){
+        if(w==VK_F11){toggle_fullscreen();return 0;}
         if(w==VK_ESCAPE){
             if(focus_confirm_early_exit(h)&&mp){
                 interruptions++;
@@ -709,7 +798,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             progress.right=progress.left+MulDiv(progress.right-progress.left,pct,100);
             HBRUSH accent=CreateSolidBrush(RGB(45,212,191));FillRect(dc,&progress,accent);DeleteObject(accent);}
         bar.top=rc.bottom-172;bar.bottom=rc.bottom-135;
-        bar.left=22;bar.right=rc.right-270;
+        bar.left=22;bar.right=rc.right-390;
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(230,230,230));
         int64_t left=limit&&watched<limit?(limit-watched)/1000:0;
         if(overlay_mode&&limit&&watched>=limit)
@@ -756,8 +845,8 @@ static void start(void){
     limit=mode==0?0:minutes*60000LL;
     watched=maxpos=waited=0;interruptions=paused=lost_focus=0;
     needs_speed=1;pause_btn=minus_btn=reset_btn=plus_btn=exit_btn=NULL;
-    timeline_slider=timeline_label=volume_slider=mute_btn=audio_btn=subtitle_btn=NULL;
-    media_length=0;timeline_sync=timeline_drag=0;
+    timeline_slider=timeline_label=volume_slider=mute_btn=audio_btn=subtitle_btn=options_btn=NULL;
+    media_length=0;timeline_sync=timeline_drag=0;window_fullscreen=0;
     rewind_btn=vol_down_btn=vol_up_btn=speed_slider=NULL;
     int vx=GetSystemMetrics(SM_XVIRTUALSCREEN),vy=GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vw=GetSystemMetrics(SM_CXVIRTUALSCREEN),vh=GetSystemMetrics(SM_CYVIRTUALSCREEN);
@@ -820,13 +909,15 @@ static void start(void){
         int volume=v_audio_get_volume(mp);
         SendMessageW(volume_slider,TBM_SETPOS,TRUE,volume>=0?volume:100);
     }
+    options_btn=CreateWindowExW(0,L"BUTTON",L"OPÇÕES",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
+        vw-368,vh-175,106,33,screen,(HMENU)(INT_PTR)ID_OPTIONS,NULL,NULL);
     audio_btn=CreateWindowExW(0,L"BUTTON",L"FAIXA DE ÁUDIO",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
         vw-253,vh-175,108,33,screen,(HMENU)(INT_PTR)ID_AUDIO,NULL,NULL);
     subtitle_btn=CreateWindowExW(0,L"BUTTON",L"LEGENDAS",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,
         vw-137,vh-175,117,33,screen,(HMENU)(INT_PTR)ID_SUBS,NULL,NULL);
     HWND controls[]={rewind_btn,pause_btn,minus_btn,reset_btn,plus_btn,
-                     vol_down_btn,vol_up_btn,mute_btn,exit_btn,audio_btn,subtitle_btn};
-    for(int i=0;i<11;i++)style_button(controls[i]);
+                     vol_down_btn,vol_up_btn,mute_btn,exit_btn,audio_btn,subtitle_btn,options_btn};
+    for(int i=0;i<12;i++)style_button(controls[i]);
     refresh_speed();SendMessageW(screen,WM_SIZE,0,0);
     ShowWindow(setup,SW_HIDE);SetFocus(screen);
     v_media_player_set_hwnd(mp,video_window);
