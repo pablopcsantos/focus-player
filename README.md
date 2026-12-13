@@ -1,30 +1,53 @@
 # Focus Player
 
-Reprodutor de vídeos para Windows, baseado na **libVLC**, com sessões voluntárias de foco. O projeto é gratuito e está em fase inicial de desenvolvimento.
+Reprodutor de vídeos para **Windows 11/10 x64** com uma experiência de concentração e modo opcional de **desktop Win32 separado**, desenvolvido em C (Win32 + libVLC 3.x). Distribuição independente da Microsoft Store, por artefatos do GitLab.
 
-## Objetivo
+> **Prévia técnica**: o modo dedicado isola a interface de reprodução das janelas normais do Windows, mas **não constitui bloqueio absoluto de aplicativos**. Os recursos de segurança e recuperação do Windows permanecem acessíveis.
 
-Reproduzir vídeos locais em tela cheia e ajudar o usuário a não interromper o estudo para alternar para outros programas. O modo de foco é **voluntário e reversível**: não há bloqueio global de teclado, de outros aplicativos ou dos recursos de segurança do Windows.
+## Baixar e executar
 
-## Protótipo analisado
+1. Na última pipeline aprovada da branch `main`, entre no job `portable-package` e baixe os artefatos.
+2. Extraia o `dist/FocusPlayer-Windows-x64.zip`. Os executáveis e o ícone estarão no pacote.
+3. Instale o **VLC 3.x de 64 bits** no Windows (ainda é necessário para carregar libVLC).
+4. Execute `FocusPlayer.exe` para uso convencional; ou `FocusPlayer-Foco.exe` para abrir o seletor de vídeo na área de trabalho original e iniciar o player em desktop separado.
+5. Salve seu trabalho antes de testar o modo dedicado. Se não conseguir restaurar a área de trabalho, utilize **Ctrl+Alt+Del** para sair da conta.
 
-O protótipo fornecido (`FocoPlayer.zip`) é um programa Win32 em C que carrega a libVLC 3.x do VLC 64-bit previamente instalado. Ele usa um gancho global `WH_KEYBOARD_LL` para interceptar algumas teclas de alternância e uma janela `TOPMOST`. Essa abordagem **não é incluída** nesta base, por riscos de usabilidade, acessibilidade, recuperação de falhas e certificação da Microsoft Store.
+Os executáveis são compilados para x64 pelo GitLab CI usando MinGW-w64. O arquivo SHA256SUMS.txt permite conferir a integridade do ZIP.
 
-O ZIP `vlc-master.zip` enviado é uma árvore-fonte do VLC (não uma biblioteca binária pronta). A cópia integral não é necessária ao app. A libVLC é distribuída sob LGPL, mas módulos e dependências podem ter outras licenças; auditar as licenças efetivamente incluídas no pacote final.
+## Experiência
 
-## MVP planejado
+- Interface escura com identidade visual e ícone próprio (ICO multirresolução embutido no EXE e arquivo SVG de referência).
+- Sessões de 0 (até o fim do vídeo) a 240 minutos; configuração lembrada por usuário.
+- Quatro modos: Normal, Leve, Moderado e Intenso. No desktop dedicado, o modo Intenso é utilizado por padrão e a opção de trocar fica desabilitada.
+- Botões visíveis para pausar/retomar, diminuir/aumentar a velocidade e restaurar 1x.
+- Velocidades 0,25x, 0,50x, 0,75x, 1,00x, 1,25x, 1,50x, 1,75x, 2,00x, 2,50x, 3,00x e 4,00x, conforme suporte da mídia e libVLC.
+- Atalhos: Espaço pausa, `+`/`-` alteram velocidade, setas ↑/↓ volume, ←/→ saltam 10s (avanço limitado conforme modo), Esc pede confirmação para encerrar.
+- Barra de progresso e contagem local de interrupções.
+- Histórico local de sessões em `%LOCALAPPDATA%\FocusPlayer\sessions.tsv`, sem envio a servidores.
 
-- Abrir vídeo local por seletor de arquivos.
-- Reproduzir com libVLC, preferencialmente empacotada em versão fixada junto ao aplicativo para não exigir uma instalação externa do VLC.
-- Tela cheia imersiva, cronômetro de foco baseado em tempo real de reprodução e indicação de progresso.
-- Pausa deliberada com confirmação opcional e anotação da razão; períodos pausados não contam no cronômetro.
-- Ao perder o foco da janela, mostrar um lembrete ao retornar, sem capturar atalhos globais nem forçar ativação da janela.
-- Botão visível **Sair do modo de foco** e atalhos de saída (Esc), acessibilidade e recuperação de falhas.
-- Preferências e dados locais, sem telemetria por padrão.
-- Pacote MSIX x64 para testes e posterior envio à Microsoft Store, depois de verificar identidade, licenças e políticas.
+## Desktop dedicado no Windows Home
 
-## Estado
+O launcher utiliza `CreateDesktopW` e `SwitchDesktop`, sem exigir Windows Pro, Enterprise, permissões de administrador ou modificar o shell. O vídeo é selecionado **antes** de entrar no ambiente dedicado, evitando o seletor de arquivos durante o foco. O launcher restaura o desktop original quando o player termina.
 
-Este commit documenta a arquitetura e os critérios de segurança. **Ainda não há build executável ou MSIX** neste repositório.
+As janelas preexistentes do Explorador e de outros programas não aparecem no novo desktop. Porém, outros processos continuam ativos; esse recurso não substitui controle de execução, Assigned Access, AppLocker, políticas administrativas ou um ambiente de quiosque completo.
 
-Veja [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e [docs/LICENCAS-E-DISTRIBUICAO.md](docs/LICENCAS-E-DISTRIBUICAO.md).
+## Compilação
+
+Requisitos: CMake 3.21+, compilador C com suporte Windows x64 e compilador de recursos Windows (RC/windres). Exemplo com MinGW-w64:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+Recursos e ícones embutidos em `assets/focus-player.ico` e `src/focus_player.rc.in`. O pipeline ainda não empacota as DLLs e plugins do VLC.
+
+## Estado e próximos testes
+
+**Compilação cruzada não substitui testes funcionais no Windows real.** Ainda precisam ser validados: controle de velocidade nos codecs usados, entrada/saída do desktop separado, recuperação após falhas, comportamento com múltiplos monitores, DPI, acessibilidade e mecanismos de troca de sessão do Windows.
+
+Consulte `docs/REPRODUCAO-E-FOCO-HOME.md`, `docs/VALIDACAO-FOCO-WINDOWS-HOME.md` e `docs/SESSAO-RESTRITA.md` para o planejamento e as limitações. A integração com Shell Launcher é opcional e incompatível com Windows Home.
+
+## Licenças
+
+O código fonte do player é separado do runtime libVLC. A inclusão futura de DLLs e plugins exige auditoria das licenças de cada componente efetivamente distribuído.
