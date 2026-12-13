@@ -43,3 +43,14 @@ Esta especificação adapta os princípios do documento anexado `prompt_design_m
 ## Validação
 
 O job `modern-static` valida regras puras de foco, tokens, código e arquivos. O job `modern-package` produz o ZIP com lançador. O job Windows opcional deve validar importação e renderização de Qt em ambiente sem tela (screenshot) e gerar EXE pelo PyInstaller. **Não anunciar paridade funcional do isolamento antigo** até testes em Windows 11 Home com o usuário.
+
+## Atualização — início reduzido e frase editável
+
+A tela de preparação do **Focus Player Modern** foi reduzida a **Vídeo**, **Modo**, **Duração**, **Iniciar**, com **Histórico** e **Configurações** discretos no topo. Não há mais textos promocionais, avisos decorativos, barras de navegação extensas nem cartões redundantes.
+
+Em **Configurações**, escolha a frase de encerramento antecipado. Pode editá-la livremente entre **40 e 500 caracteres**, restaurar o padrão ou cancelar sem salvar. O texto é normalizado para uma linha e persistido localmente no **QSettings** (`FocusPlayer / Modern`), para as próximas execuções. Cada sessão memoriza a frase vigente quando começou, impedindo inconsistências. A janela de encerramento mostra a frase configurada e exige uma digitação exata sem colagem. Após digitá-la, é possível clicar **Encerrar sessão** ou pressionar **Enter** para confirmar.
+
+**Correção da falha relatada:** o código tentava avaliar `QDialog.DialogCode.Accepted` sem importar `QDialog`. Isso provocava `NameError` depois que o usuário confirmava a frase e deixava a reprodução ativa. O import foi incluído, e testes reais da GUI verificam a confirmação, a parada do backend, o registro e o retorno à preparação. A falha de gravação do histórico também não deve mais interromper a finalização.
+
+**Segurança:** a frase dificulta a saída impulsiva, mas não bloqueia Ctrl+Alt+Del nem a recuperação do Windows. A tela de Configurações não pode ser aberta com uma sessão em andamento.
+
