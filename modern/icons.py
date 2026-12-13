@@ -17,6 +17,11 @@ PATHS = {
     "lock": '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     "shield": '<path d="M12 2 20 5v6c0 6-4 9-8 11-4-2-8-5-8-11V5l8-3Z"/><path d="m9 12 2 2 4-4"/>',
     "chevron": '<path d="m7 10 5 5 5-5"/>',
+    "sliders": '<path d="M4 6h6m4 0h6M4 12h2m4 0h10M4 18h10m4 0h2"/>'
+               '<circle cx="12" cy="6" r="2"/><circle cx="8" cy="12" r="2"/>'
+               '<circle cx="16" cy="18" r="2"/>',
+    "more": '<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/>'
+            '<circle cx="12" cy="19" r="1.3"/>',
     "settings": '<circle cx="12" cy="12" r="3"/><path d="M19 12h3M2 12h3m7-7V2m0 20v-3m4.9-11.9 2.1-2.1M5 19l2.1-2.1m9.8 0L19 19M5 5l2.1 2.1"/>',
     "back": '<path d="m12 5-7 7 7 7"/><path d="M5 12h15"/>',
     "forward": '<path d="m12 5 7 7-7 7"/><path d="M19 12H4"/>',

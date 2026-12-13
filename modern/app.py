@@ -14,7 +14,7 @@ from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
     QMainWindow, QMenu, QScrollArea, QSlider, QSpinBox, QStackedWidget,
-    QVBoxLayout, QWidget,
+    QVBoxLayout, QWidget, QSizePolicy,
 )
 
 from .icons import icon
@@ -102,6 +102,9 @@ class FocusWindow(QMainWindow):
         whole.setContentsMargins(13, 12, 13, 12)
         whole.setSpacing(0)
         self.pages = QStackedWidget()
+        # QStackedWidget normally reserves the largest page's size, including
+        # the player. Ignore that hint until playback starts.
+        self.pages.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         whole.addWidget(self.pages, 1)
         self.home = self._home()
         self.player_page = self._player_page()
@@ -308,7 +311,7 @@ class FocusWindow(QMainWindow):
         self.subs = PillButton("Legendas", glyph="captions")
         self.subs.clicked.connect(self._subtitle_menu)
         bottom.addWidget(self.subs)
-        self.options = PillButton("", glyph="settings")
+        self.options = PillButton("", glyph="more")
         self.options.setToolTip("Proporção, captura de tela e opções")
         self.options.clicked.connect(self._options_menu)
         bottom.addWidget(self.options)

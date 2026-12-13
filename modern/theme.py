@@ -161,6 +161,29 @@ def qss(t: Theme = T) -> str:
     QMenu::item {{padding: 9px 24px; border-radius: 10px;}}
     QMenu::item:selected {{background: #354335; color: {t.accent};}}
     QMenu::separator {{height: 1px; background: {t.stroke}; margin: 6px 10px;}}
+    QTabWidget::pane {{
+        border: 1px solid {t.stroke_soft}; border-radius: 13px;
+        background: {t.card}; top: -1px;
+    }}
+    QTabBar::tab {{
+        background: {t.bg_lower}; color: {t.muted};
+        padding: 10px 20px; margin-right: 5px;
+        border-top-left-radius: 12px; border-top-right-radius: 12px;
+    }}
+    QTabBar::tab:selected {{
+        background: {t.card}; color: {t.accent};
+        border: 1px solid {t.stroke};
+        border-bottom: none;
+    }}
+    QTabBar::tab:hover {{ color: {t.text}; background: {t.card_raised}; }}
+    QGroupBox {{
+        background: {t.bg_lower}; border: 1px solid {t.stroke_soft};
+        border-radius: 12px; margin-top: 16px;
+        font-weight: 600; color: {t.text};
+    }}
+    QGroupBox::title {{
+        subcontrol-origin: margin; left: 12px; padding: 1px 7px;
+    }}
     QStatusBar {{
         background-color: {t.bg};
         color: {t.muted};
