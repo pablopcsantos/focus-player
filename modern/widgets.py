@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QRadialGradient
 from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
     QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
-    QTabWidget, QComboBox, QGroupBox,
+    QTabWidget, QComboBox,
 )
 from PySide6.QtGui import QKeySequence
 

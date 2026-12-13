@@ -9,12 +9,12 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QStandardPaths, Qt, QUrl, QSize
-from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QShortcut
+from PySide6.QtCore import QSettings, QStandardPaths, Qt
+from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
-    QMainWindow, QMenu, QScrollArea, QSlider, QSpinBox, QStackedWidget,
-    QVBoxLayout, QWidget, QSizePolicy,
+    QApplication, QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
+    QMainWindow, QMenu, QSlider, QSpinBox, QStackedWidget, QSizePolicy,
+    QVBoxLayout, QWidget,
 )
 
 from .icons import icon

@@ -41,11 +41,6 @@ def qss(t: Theme = T) -> str:
         color: {t.text};
     }}
     QWidget#AppRoot, QWidget#VideoPage {{background: transparent;}}
-    QFrame#Sidebar {{
-        background-color: {t.panel};
-        border: 1px solid {t.stroke_soft};
-        border-radius: {t.radius_card}px;
-    }}
     QFrame#Surface, QFrame#SessionCard, QFrame#Transport {{
         background-color: {t.card};
         border: 1px solid {t.stroke_soft};
@@ -99,29 +94,6 @@ def qss(t: Theme = T) -> str:
         border: 1px solid #604047;
     }}
     QPushButton#Danger:hover {{background: #4B2D35; border-color: {t.danger};}}
-    QPushButton#NavItem {{
-        border: none; background: transparent;
-        text-align: left; padding: 12px 16px;
-        color: {t.muted}; font-weight: 500;
-    }}
-    QPushButton#NavItem:hover {{background: #242B35; color: {t.text};}}
-    QPushButton#NavSelected {{
-        background: #2B372C; color: {t.accent};
-        border: 1px solid #3A4931; text-align: left;
-        padding: 12px 16px;
-    }}
-    QPushButton#ModeOption {{
-        border-radius: 15px; padding: 14px;
-        border: 1px solid {t.stroke};
-        color: {t.muted}; background: #222832;
-        text-align: left; font-weight: 600;
-    }}
-    QPushButton#ModeOption:hover {{background: #2B343D; border-color: #56624F;}}
-    QPushButton#ModeActive {{
-        background: #2A3827; color: {t.accent};
-        border: 1px solid {t.accent}; border-radius: 15px;
-        padding: 14px; text-align: left; font-weight: 700;
-    }}
     QLineEdit, QPlainTextEdit, QSpinBox, QComboBox {{
         border-radius: 14px;
         border: 1px solid {t.stroke};
@@ -191,7 +163,6 @@ def qss(t: Theme = T) -> str:
         padding: 3px 12px;
     }}
     QStatusBar::item {{border: none;}}
-    QScrollArea, QScrollArea>QWidget>QWidget {{background: transparent; border: none;}}
     QScrollBar:vertical {{background: transparent; width: 8px; border: none;}}
     QScrollBar::handle:vertical {{background: #454E5A; border-radius: 4px; min-height: 26px;}}
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{height: 0px;}}
