@@ -61,7 +61,7 @@ modern-static:
   stage: validate
   image: python:3.12-alpine
   script:
-    - python -m compileall -q modern focus_modern.py scripts/package_modern.py scripts/verify_modern.py
+    - python -m compileall -q modern focus_modern.py scripts/package_modern.py scripts/verify_modern.py scripts/smoke_modern_gui.py
     - python -m unittest discover -s tests -p 'test_modern_*.py' -v
 
 modern-package:
@@ -94,10 +94,14 @@ modern-windows-exe:
     - python --version
     - python -m pip install --disable-pip-version-check --upgrade pip
     - python -m pip install --disable-pip-version-check -r modern/requirements.txt "pyinstaller>=6.10,<7"
+    - $env:QT_QPA_PLATFORM = "offscreen"
+    - python scripts/smoke_modern_gui.py
+    - $env:QT_QPA_PLATFORM = ""
     - python -m PyInstaller --noconfirm --clean --onefile --windowed --name FocusPlayer-Modern --icon assets/focus-player.ico --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
     - if (!(Test-Path "dist/FocusPlayer-Modern.exe")) { throw "EXE ausente" }
     - Write-Output "EXE moderno construido; requer VLC 3.x x64 instalado no Windows."
   artifacts:
     paths:
       - dist/FocusPlayer-Modern.exe
+      - dist/FocusPlayer-Modern-Preview.png
     expire_in: 30 days
