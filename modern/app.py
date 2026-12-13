@@ -13,16 +13,16 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QUrl, QSize
 from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QApplication, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QMainWindow, QMenu, QScrollArea, QSlider, QSpinBox, QStackedWidget,
     QVBoxLayout, QWidget,
 )
 
 from .icons import icon
 from .player import VLCBackend
-from .policy import FocusSession, MODES, EXIT_PHRASE
+from .policy import FocusSession, MODES, EXIT_PHRASE, valid_exit_phrase
 from .theme import T, qss
-from .widgets import ConfirmExitDialog, GradientBackground, PillButton, Surface
+from .widgets import ConfirmExitDialog, SettingsDialog, GradientBackground, PillButton, Surface
 from .windows import dark_titlebar
 
 
@@ -89,19 +89,17 @@ class FocusWindow(QMainWindow):
         self._seek_dragged = False
         self._top = False
 
-        self.setWindowTitle("Focus Player — seu espaço de concentração")
+        self.setWindowTitle("Focus Player")
+        self.exit_phrase = self._load_exit_phrase()
         self.setMinimumSize(1060, 700)
         self.resize(1400, 860)
 
         root = GradientBackground()
         root.setObjectName("AppRoot")
         self.setCentralWidget(root)
-        whole = QHBoxLayout(root)
-        whole.setContentsMargins(20, 20, 20, 20)
-        whole.setSpacing(18)
-
-        self.sidebar = self._sidebar()
-        whole.addWidget(self.sidebar)
+        whole = QVBoxLayout(root)
+        whole.setContentsMargins(22, 22, 22, 22)
+        whole.setSpacing(0)
         self.pages = QStackedWidget()
         whole.addWidget(self.pages, 1)
         home_content = self._home()
@@ -126,164 +124,115 @@ class FocusWindow(QMainWindow):
         if asset.is_file():
             self.setWindowIcon(QIcon(str(asset)))
 
-    def _sidebar(self) -> QWidget:
-        sidebar = Surface("Sidebar", shadow=True)
-        sidebar.setFixedWidth(224)
-        layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(18, 24, 18, 22)
-        layout.setSpacing(12)
-
-        brand = flex(12)
-        glyph = QLabel()
-        glyph.setFixedWidth(36)
-        glyph.setPixmap(icon("spark", T.accent, 30).pixmap(30, 30))
-        glyph.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        brand.addWidget(glyph)
-        brand_text = stack(2)
-        brand_text.addWidget(label("Focus Player", "Section"))
-        brand_text.addWidget(label("ESTÚDIO DE FOCO", "Tiny"))
-        brand.addLayout(brand_text)
-        layout.addLayout(brand)
-        layout.addSpacing(36)
-        layout.addWidget(label("ESPAÇO DE ESTUDO", "Eyebrow"))
-        layout.addSpacing(8)
-        self.nav_home = PillButton("  Início", glyph="play", kind="nav")
-        self.nav_history = PillButton("  Histórico", glyph="clock", kind="nav")
-        self.nav_home.clicked.connect(self._nav_home)
-        self.nav_history.clicked.connect(self._nav_history)
-        layout.addWidget(self.nav_home)
-        layout.addWidget(self.nav_history)
-        layout.addStretch()
-
-        badge = Surface("ToolbarSurface")
-        badge_layout = QVBoxLayout(badge)
-        badge_layout.setContentsMargins(12, 16, 12, 16)
-        badge_layout.setSpacing(9)
-        badge_layout.addWidget(label("MODO DE CONCENTRAÇÃO", "Eyebrow"))
-        badge_layout.addWidget(label("Tela em primeiro plano no modo Intenso.", "Muted", True))
-        badge_layout.addWidget(label("Não bloqueia outros processos do Windows.", "Tiny", True))
-        layout.addWidget(badge)
-        layout.addSpacing(16)
-        layout.addWidget(label("vNext · interface Qt", "Tiny"))
-        return sidebar
-
     def _home(self) -> QWidget:
+        """Compact video launcher: no marketing copy or redundant explanations."""
         page = QWidget()
-        outer = stack(18)
-        page.setLayout(outer)
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(12, 8, 12, 12)
+        outer.setSpacing(14)
 
-        header = flex()
-        intro = stack(9)
-        intro.addWidget(label("FOCUS / SEU ESPAÇO", "Eyebrow"))
-        intro.addWidget(label("Estudar com menos distrações.", "Heading"))
-        intro.addWidget(label("Prepare a sessão. O resto fica em segundo plano.", "Muted"))
-        header.addLayout(intro, 1)
-        ready = label("●  Pronto para começar", "StatusPill")
-        header.addWidget(ready, alignment=Qt.AlignmentFlag.AlignTop)
+        header = flex(12)
+        brand = label("Focus Player", "Title")
+        header.addWidget(brand)
+        header.addStretch(1)
+        history = PillButton("Histórico", glyph="clock")
+        history.clicked.connect(self._nav_history)
+        header.addWidget(history)
+        settings_button = PillButton("Configurações", glyph="settings")
+        settings_button.clicked.connect(self._open_settings)
+        header.addWidget(settings_button)
         outer.addLayout(header)
-        outer.addSpacing(10)
+        outer.addStretch(1)
 
-        body = flex(18)
-        left = stack(18)
-        left_card = Surface("Surface", shadow=True)
-        main_layout = QVBoxLayout(left_card)
-        main_layout.setContentsMargins(28, 30, 28, 28)
-        main_layout.setSpacing(18)
-        main_layout.addWidget(label("01  ·  O QUE VAMOS ASSISTIR?", "Eyebrow"))
-        main_layout.addWidget(label("Escolha seu conteúdo.", "Title"))
-        main_layout.addWidget(label(
-            "Abra um arquivo do seu computador ou arraste um vídeo para esta área.",
-            "Muted", True
-        ))
-        main_layout.addSpacing(16)
-        empty = VideoDrop(self._selected_file)
-        empty.setObjectName("ToolbarSurface")
-        empty.setMinimumHeight(220)
-        empty_layout = QVBoxLayout(empty)
-        empty_layout.setContentsMargins(30, 30, 30, 30)
-        empty_layout.setSpacing(14)
-        large = QLabel()
-        large.setPixmap(icon("play", T.accent, 54).pixmap(54, 54))
-        large.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty_layout.addWidget(large, alignment=Qt.AlignmentFlag.AlignHCenter)
-        self.file_name = label("Nenhum vídeo selecionado", "Section", True)
-        self.file_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty_layout.addWidget(self.file_name)
-        empty_layout.addWidget(label("MP4, MKV, AVI, MOV, WEBM e outros", "Tiny"), alignment=Qt.AlignmentFlag.AlignHCenter)
-        choose = PillButton("Escolher vídeo", glyph="folder", kind="primary")
-        choose.clicked.connect(self._choose_file)
-        empty_layout.addWidget(choose, alignment=Qt.AlignmentFlag.AlignHCenter)
-        main_layout.addWidget(empty)
-        left.addWidget(left_card, 3)
+        center = flex(0)
+        center.addStretch(1)
+        card = Surface("SessionCard", shadow=True)
+        card.setMaximumWidth(820)
+        card.setMinimumWidth(540)
+        form = QVBoxLayout(card)
+        form.setContentsMargins(32, 30, 32, 32)
+        form.setSpacing(16)
 
-        note = Surface("ToolbarSurface")
-        note_row = flex(12)
-        note.setLayout(note_row)
-        note_row.setContentsMargins(22, 19, 22, 19)
-        note_icon = QLabel()
-        note_icon.setPixmap(icon("shield", T.accent, 28).pixmap(28, 28))
-        note_row.addWidget(note_icon)
-        text = stack(4)
-        text.addWidget(label("Foco sem abrir mão da segurança", "Section"))
-        text.addWidget(label(
-            "O modo Intenso mantém a janela em primeiro plano. A recuperação do Windows permanece disponível.",
-            "Muted", True
-        ))
-        note_row.addLayout(text, 1)
-        left.addWidget(note)
-        body.addLayout(left, 3)
+        form.addWidget(label("Vídeo", "Section"))
+        drop = VideoDrop(self._selected_file)
+        drop.setObjectName("ToolbarSurface")
+        drop.setMinimumHeight(116)
+        drop_layout = QHBoxLayout(drop)
+        drop_layout.setContentsMargins(22, 18, 22, 18)
+        drop_layout.setSpacing(16)
+        self.file_name = label("Nenhum vídeo selecionado", "Muted", True)
+        drop_layout.addWidget(self.file_name, 1)
+        open_button = PillButton("Abrir vídeo", glyph="folder")
+        open_button.clicked.connect(self._choose_file)
+        drop_layout.addWidget(open_button)
+        form.addWidget(drop)
 
-        controls = Surface("SessionCard", shadow=True)
-        controls.setMinimumWidth(320)
-        controls.setMaximumWidth(385)
-        settings = QVBoxLayout(controls)
-        settings.setContentsMargins(24, 28, 24, 26)
-        settings.setSpacing(15)
-        settings.addWidget(label("02  ·  CONFIGURE SUA SESSÃO", "Eyebrow"))
-        settings.addWidget(label("Seu ritmo. Suas regras.", "Section"))
-        settings.addWidget(label("Selecione a intensidade da concentração.", "Muted", True))
-        grid = QGridLayout()
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
+        form.addSpacing(10)
+        form.addWidget(label("Modo", "Section"))
+        modes = QGridLayout()
+        modes.setContentsMargins(0, 0, 0, 0)
+        modes.setSpacing(10)
         self.mode_buttons = {}
         for index, mode in enumerate(MODES):
-            btn = PillButton(mode, kind="secondary")
-            btn.setObjectName("ModeOption")
-            btn.setMinimumHeight(64)
-            btn.clicked.connect(lambda _checked=False, mode=mode: self._set_mode(mode))
-            grid.addWidget(btn, index // 2, index % 2)
-            self.mode_buttons[mode] = btn
-        settings.addLayout(grid)
-        self.mode_explain = label("", "Muted", True)
-        self.mode_explain.setMinimumHeight(48)
-        settings.addWidget(self.mode_explain)
-        settings.addSpacing(10)
-        settings.addWidget(label("META DE TEMPO", "Eyebrow"))
-        meta = flex(8)
+            button = PillButton(mode)
+            button.setObjectName("ModeOption")
+            button.setMinimumHeight(50)
+            button.clicked.connect(lambda checked=False, mode=mode: self._set_mode(mode))
+            modes.addWidget(button, 0, index)
+            self.mode_buttons[mode] = button
+        form.addLayout(modes)
+
+        form.addSpacing(8)
+        duration = flex(14)
+        duration.addWidget(label("Duração", "Section"))
+        duration.addStretch(1)
         self.minutes = QSpinBox()
         self.minutes.setRange(0, 240)
         self.minutes.setSingleStep(5)
         self.minutes.setSuffix(" min")
-        self.minutes.setFixedHeight(50)
-        self.minutes.setMinimumWidth(165)
-        self.minutes.valueChanged.connect(lambda value: self.settings.setValue("minutes", value))
-        meta.addWidget(self.minutes)
-        meta.addWidget(label("0 = até o fim", "Tiny"), alignment=Qt.AlignmentFlag.AlignVCenter)
-        settings.addLayout(meta)
-        settings.addWidget(label(
-            "No modo Intenso, a meta não encerra o vídeo: a sessão segue até o conteúdo terminar.",
-            "Tiny", True
-        ))
-        settings.addStretch()
-        self.start_button = PillButton("Iniciar concentração", glyph="play", kind="primary")
-        self.start_button.setMinimumHeight(58)
+        self.minutes.setFixedWidth(145)
+        self.minutes.setMinimumHeight(46)
+        self.minutes.valueChanged.connect(
+            lambda amount: self.settings.setValue("minutes", amount)
+        )
+        duration.addWidget(self.minutes)
+        form.addLayout(duration)
+
+        form.addSpacing(14)
+        self.start_button = PillButton("Iniciar", glyph="play", kind="primary")
+        self.start_button.setMinimumHeight(56)
         self.start_button.clicked.connect(self._start)
         self.start_button.setEnabled(False)
-        settings.addWidget(self.start_button)
-        body.addWidget(controls, 2)
-        outer.addLayout(body, 1)
+        form.addWidget(self.start_button)
+
+        center.addWidget(card, 1)
+        center.addStretch(1)
+        outer.addLayout(center)
+        outer.addStretch(1)
         return page
+
+    def _load_exit_phrase(self) -> str:
+        phrase = self.settings.value("exit_phrase", EXIT_PHRASE)
+        return phrase if isinstance(phrase, str) and valid_exit_phrase(phrase) else EXIT_PHRASE
+
+    def _open_settings(self):
+        """Edits are available only outside a playing session."""
+        if self.session:
+            return
+        dialog = SettingsDialog(self, phrase=self.exit_phrase)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        if not dialog.saved_phrase:
+            return
+        self.settings.setValue("exit_phrase", dialog.saved_phrase)
+        self.settings.sync()
+        if self.settings.status() == QSettings.Status.NoError:
+            self.exit_phrase = dialog.saved_phrase
+            self.statusBar().showMessage("Frase de encerramento salva.", 4500)
+        else:
+            self.statusBar().showMessage(
+                "Não foi possível salvar a frase nas configurações.", 8500
+            )
 
     def _player_page(self) -> QWidget:
         page = QWidget()
@@ -394,9 +343,13 @@ class FocusWindow(QMainWindow):
         page = QWidget()
         layout = stack(16)
         page.setLayout(layout)
-        layout.addWidget(label("FOCUS / HISTÓRICO", "Eyebrow"))
-        layout.addWidget(label("Sessões anteriores", "Heading"))
-        layout.addWidget(label("Registros armazenados apenas neste computador.", "Muted"))
+        history_header = flex(12)
+        history_header.addWidget(label("Histórico", "Title"))
+        history_header.addStretch(1)
+        back = PillButton("Voltar", glyph="back")
+        back.clicked.connect(self._nav_home)
+        history_header.addWidget(back)
+        layout.addLayout(history_header)
         card = Surface("Surface")
         body = QVBoxLayout(card)
         body.setContentsMargins(24, 24, 24, 24)
@@ -410,17 +363,10 @@ class FocusWindow(QMainWindow):
         if mode not in MODES:
             mode = "Intenso"
         self.selected_mode = mode
-        meanings = {
-            "Normal": "Reprodução livre, inclusive avanço pela linha do tempo.",
-            "Leve": "Sessão acompanhada com revisões livres para trás.",
-            "Moderado": "Limite de avanço e encerramento com confirmação.",
-            "Intenso": "Tela cheia sempre no topo até o vídeo terminar.",
-        }
         for name, btn in self.mode_buttons.items():
             btn.setObjectName("ModeActive" if name == mode else "ModeOption")
             btn.style().unpolish(btn)
             btn.style().polish(btn)
-        self.mode_explain.setText(meanings[mode])
         self.settings.setValue("mode", mode)
 
     def _selected_file(self, value: str):
@@ -444,32 +390,23 @@ class FocusWindow(QMainWindow):
         if self.session:
             return
         self.pages.setCurrentWidget(self.home)
-        self._mark_nav(self.nav_home)
 
     def _nav_history(self):
         if self.session:
             return
         self._refresh_history()
         self.pages.setCurrentWidget(self.history)
-        self._mark_nav(self.nav_history)
-
-    def _mark_nav(self, selected):
-        for btn in (self.nav_home, self.nav_history):
-            btn.setObjectName("NavSelected" if btn is selected else "NavItem")
-            btn.style().unpolish(btn)
-            btn.style().polish(btn)
 
     def _start(self):
         if not self.selected_file or not self.selected_file.is_file():
             return
-        self.session = FocusSession(self.selected_mode, self.minutes.value())
+        self.session = FocusSession(self.selected_mode, self.minutes.value(), self.exit_phrase)
         self.playing_title.setText(self.selected_file.name)
         self.focus_status.setText(
             "●  MODO INTENSO" if self.session.always_on_top else f"●  MODO {self.session.mode.upper()}"
         )
         self.forward.setEnabled(not self.session.is_focus)
         self.pages.setCurrentWidget(self.player_page)
-        self.sidebar.setVisible(False)
         self._set_topmost(self.session.always_on_top)
         self.volume.blockSignals(True)
         self.volume.setValue(80)
@@ -624,12 +561,17 @@ class FocusWindow(QMainWindow):
             return
         if self._exit_dialog is not None:
             return
-        dialog = ConfirmExitDialog(self)
+        current_session = self.session
+        dialog = ConfirmExitDialog(self, phrase=current_session.exit_phrase)
         self._exit_dialog = dialog
-        result = dialog.exec()
-        self._exit_dialog = None
-        if result == QDialog.DialogCode.Accepted and self.session:
-            if self.session.early_exit(dialog.typed.toPlainText()):
+        try:
+            accepted = dialog.exec() == QDialog.DialogCode.Accepted
+            typed_phrase = dialog.typed.toPlainText()
+        finally:
+            if self._exit_dialog is dialog:
+                self._exit_dialog = None
+        if accepted and self.session is current_session:
+            if current_session.early_exit(typed_phrase):
                 self._end_session("Encerrada antecipadamente")
 
     def _completed(self):
@@ -651,7 +593,6 @@ class FocusWindow(QMainWindow):
         self.backend.end()
         self.session = None
         self._set_topmost(False)
-        self.sidebar.setVisible(True)
         self._nav_home()
         self.statusBar().showMessage(result, 6000)
 
