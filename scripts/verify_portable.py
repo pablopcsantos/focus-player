@@ -34,7 +34,8 @@ with ZipFile(archive) as bundle:
     assert len(deny)==2 and deny[1].attrib.get("Action")=="Deny"
     assert deny[1].attrib.get("UserOrGroupSid")=="__FOCUS_SID__"
     icon = bundle.read("FocusPlayer.ico")
-    assert icon[:4] == b"\x00\x00\x01\x00" and icon[4] >= 5, "Icon is not multi-size ICO"
+    assert icon[:4] == b"\x00\x00\x01\x00" and icon[4] == 7, "Expected 7 icon sizes"
+    assert b"\x89PNG\r\n\x1a\n" in icon, "PNG-compressed frames absent from icon"
     readme = bundle.read("LEIA-ME.txt").decode("utf-8")
     assert "nao garante bloqueio absoluto" in readme.casefold(), "Required warning absent"
 
