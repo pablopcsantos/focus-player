@@ -45,6 +45,24 @@ static WCHAR current_file[MAX_PATH];
 static ULONGLONG session_start;
 static HBRUSH setup_brush,card_brush,field_brush;
 static HWND duration_label,level_label,note_label;
+static HWND mode_cards[4], quick_buttons[4];
+static HFONT detail_font,subhead_font;
+static const int quick_values[4]={15,25,45,60};
+static const wchar_t *mode_titles[4]={L"Normal",L"Leve",L"Moderado",L"Intenso"};
+static const wchar_t *mode_details[4]={
+    L"Reprodução livre",L"Tempo acompanhado",L"Pausa com confirmação",L"Desktop e foco total"
+};
+enum { ID_MODE_BASE=310,ID_QUICK_BASE=320 };
+static int mode_selection(void){
+    int v=(int)SendMessageW(modebox,CB_GETCURSEL,0,0);
+    return v>=0&&v<=3?v:1;
+}
+static void refresh_mode_cards(void){
+    for(int k=0;k<4;k++)if(mode_cards[k])InvalidateRect(mode_cards[k],NULL,TRUE);
+}
+static void refresh_quick_buttons(void){
+    for(int k=0;k<4;k++)if(quick_buttons[k])InvalidateRect(quick_buttons[k],NULL,TRUE);
+}
 static int ui_dpi=96;
 static int dp(int value){return MulDiv(value,ui_dpi,96);}
 static HFONT setup_font, title_font;
@@ -133,11 +151,44 @@ static void change_speed(int direction){
     }
     speed_idx=target;needs_speed=0;refresh_speed();save_settings();InvalidateRect(screen,NULL,FALSE);
 }
+static LRESULT draw_mode_card(const DRAWITEMSTRUCT *d){
+    HDC dc=d->hDC;RECT r=d->rcItem;
+    int item=(int)d->CtlID-ID_MODE_BASE;
+    if(item<0||item>3)return FALSE;
+    BOOL selected=mode_selection()==item;
+    COLORREF fill=selected?RGB(22,68,80):RGB(29,42,62);
+    COLORREF border=selected?RGB(47,214,193):RGB(51,68,92);
+    if(d->itemState&ODS_SELECTED)fill=RGB(37,83,94);
+    HBRUSH brush=CreateSolidBrush(fill);
+    HPEN pen=CreatePen(PS_SOLID,selected?2:1,border);
+    HGDIOBJ oldb=SelectObject(dc,brush),oldp=SelectObject(dc,pen);
+    RoundRect(dc,r.left+2,r.top+2,r.right-2,r.bottom-2,18,18);
+    SelectObject(dc,oldb);SelectObject(dc,oldp);DeleteObject(brush);DeleteObject(pen);
+    RECT title={r.left+19,r.top+19,r.right-30,r.top+50};
+    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(244,251,255));
+    HGDIOBJ font=SelectObject(dc,setup_font);
+    DrawTextW(dc,mode_titles[item],-1,&title,DT_SINGLELINE|DT_VCENTER);
+    SelectObject(dc,detail_font);
+    SetTextColor(dc,RGB(170,189,209));
+    RECT detail={r.left+19,r.top+54,r.right-10,r.bottom-12};
+    DrawTextW(dc,mode_details[item],-1,&detail,DT_SINGLELINE|DT_VCENTER);
+    SelectObject(dc,font);
+    HBRUSH mark=CreateSolidBrush(selected?RGB(47,214,193):RGB(68,82,99));
+    RECT marker={r.right-29,r.top+24,r.right-17,r.top+36};
+    FillRect(dc,&marker,mark);DeleteObject(mark);
+    if(d->itemState&ODS_FOCUS){RECT focus=r;InflateRect(&focus,-7,-7);DrawFocusRect(dc,&focus);}
+    return TRUE;
+}
 static LRESULT draw_button(const DRAWITEMSTRUCT *d){
+    if((int)d->CtlID>=ID_MODE_BASE&&(int)d->CtlID<ID_MODE_BASE+4)return draw_mode_card(d);
     RECT r=d->rcItem;HDC dc=d->hDC;COLORREF c;
-    if(d->CtlID==1||d->CtlID==ID_PAUSE)c=RGB(20,150,142);
+    if(d->CtlID==1||d->CtlID==ID_PAUSE)c=RGB(16,163,151);
     else if(d->CtlID==ID_EXIT)c=RGB(98,52,69);
     else c=RGB(34,49,70);
+    if(d->CtlID>=ID_QUICK_BASE&&d->CtlID<ID_QUICK_BASE+4){
+        WCHAR val[16];GetWindowTextW(edit,val,16);
+        if(_wtoi(val)==quick_values[d->CtlID-ID_QUICK_BASE])c=RGB(30,99,109);
+    }
     if(d->itemState&ODS_SELECTED)c=RGB(40,105,114);
     HBRUSH b=CreateSolidBrush(c);HPEN pen=CreatePen(PS_SOLID,1,RGB(66,92,118));
     HGDIOBJ ob=SelectObject(dc,b),op=SelectObject(dc,pen);
@@ -147,7 +198,9 @@ static LRESULT draw_button(const DRAWITEMSTRUCT *d){
     SetTextColor(dc,RGB(248,251,255));SetBkMode(dc,TRANSPARENT);
     HFONT font=(HFONT)SelectObject(dc,setup_font);
     DrawTextW(dc,label,-1,&r,DT_SINGLELINE|DT_VCENTER|DT_CENTER);
-    SelectObject(dc,font);return TRUE;
+    SelectObject(dc,font);
+    if(d->itemState&ODS_FOCUS){RECT focus=r;InflateRect(&focus,-6,-6);DrawFocusRect(dc,&focus);}
+    return TRUE;
 }
 static void tick(void){
     if(!mp)return;
@@ -280,7 +333,21 @@ static void start(void){
     last=GetTickCount64();session_start=last;SetTimer(screen,1,250,NULL);
 }
 static LRESULT CALLBACK setup_proc(HWND h,UINT m,WPARAM w,LPARAM l){
-    if(m==WM_COMMAND&&LOWORD(w)==1){start();return 0;}
+    if(m==WM_COMMAND){
+        int cid=LOWORD(w);
+        if(cid==1&&HIWORD(w)==BN_CLICKED){start();return 0;}
+        if(HIWORD(w)==BN_CLICKED && cid>=ID_MODE_BASE&&cid<ID_MODE_BASE+4){
+            if(!focus_dedicated){
+                SendMessageW(modebox,CB_SETCURSEL,cid-ID_MODE_BASE,0);save_settings();refresh_mode_cards();
+            }
+            return 0;
+        }
+        if(HIWORD(w)==BN_CLICKED&&cid>=ID_QUICK_BASE&&cid<ID_QUICK_BASE+4){
+            WCHAR v[12];swprintf(v,12,L"%d",quick_values[cid-ID_QUICK_BASE]);
+            SetWindowTextW(edit,v);save_settings();refresh_quick_buttons();return 0;
+        }
+        if(cid==404&&HIWORD(w)==EN_CHANGE){refresh_quick_buttons();return 0;}
+    }
     if(m==WM_DRAWITEM)return draw_button((const DRAWITEMSTRUCT*)l);
     if(m==WM_CTLCOLORSTATIC){
         HWND control=(HWND)l;
@@ -298,14 +365,21 @@ static LRESULT CALLBACK setup_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_PAINT){
         PAINTSTRUCT paint;HDC dc=BeginPaint(h,&paint);
         RECT client;GetClientRect(h,&client);FillRect(dc,&client,setup_brush);
-        HPEN edge=CreatePen(PS_SOLID,1,RGB(40,65,86));
+        HPEN edge=CreatePen(PS_SOLID,1,RGB(44,63,85));
         HGDIOBJ oldp=SelectObject(dc,edge),oldb=SelectObject(dc,card_brush);
-        RoundRect(dc,dp(20),dp(125),dp(612),dp(228),dp(20),dp(20));
+        RoundRect(dc,dp(24),dp(156),dp(610),dp(582),dp(23),dp(23));
+        RoundRect(dc,dp(623),dp(156),dp(915),dp(582),dp(23),dp(23));
         SelectObject(dc,oldb);SelectObject(dc,oldp);DeleteObject(edge);
         HBRUSH line=CreateSolidBrush(RGB(45,212,191));
-        RECT accent={dp(32),dp(117),dp(145),dp(121)};FillRect(dc,&accent,line);DeleteObject(line);
+        RECT accent={dp(38),dp(143),dp(174),dp(148)};FillRect(dc,&accent,line);DeleteObject(line);
         HICON logo=LoadIconW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(1));
-        if(logo)DrawIconEx(dc,dp(30),dp(35),logo,dp(58),dp(58),0,NULL,DI_NORMAL);
+        if(logo)DrawIconEx(dc,dp(36),dp(37),logo,dp(67),dp(67),0,NULL,DI_NORMAL);
+        SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(132,157,179));
+        HFONT oldfont=(HFONT)SelectObject(dc,detail_font);
+        RECT foot={dp(31),dp(612),dp(910),dp(642)};
+        DrawTextW(dc,L"FOCO É UM COMPROMISSO   •   MODO DEDICADO = JANELAS SEPARADAS, NÃO BLOQUEIO DE SEGURANÇA",-1,
+                  &foot,DT_SINGLELINE|DT_VCENTER|DT_CENTER);
+        SelectObject(dc,oldfont);
         EndPaint(h,&paint);return 0;
     }
     if(m==WM_ERASEBKGND){RECT rc;GetClientRect(h,&rc);FillRect((HDC)w,&rc,setup_brush);return 1;}
@@ -313,6 +387,7 @@ static LRESULT CALLBACK setup_proc(HWND h,UINT m,WPARAM w,LPARAM l){
         if(title_font)DeleteObject(title_font);
         if(setup_brush)DeleteObject(setup_brush);
         if(card_brush)DeleteObject(card_brush);if(field_brush)DeleteObject(field_brush);
+        if(detail_font)DeleteObject(detail_font);if(subhead_font)DeleteObject(subhead_font);
         PostQuitMessage(0);return 0;}
     return DefWindowProcW(h,m,w,l);
 }
@@ -342,32 +417,61 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
 #define S(v) MulDiv(v,d,96)
     setup_font=CreateFontW(-S(16),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
     title_font=CreateFontW(-S(30),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-    int ww=S(640),hh=S(445);
-    setup=CreateWindowExW(0,L"FocusSetup",L"Focus Player - Concentração",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_VISIBLE,
+    detail_font=CreateFontW(-S(13),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+    subhead_font=CreateFontW(-S(18),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
+    int ww=S(944),hh=S(686);
+    setup=CreateWindowExW(0,L"FocusSetup",L"Focus Player  |  Nova sessão de estudo",
+        WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_VISIBLE,
         (GetSystemMetrics(SM_CXSCREEN)-ww)/2,(GetSystemMetrics(SM_CYSCREEN)-hh)/2,ww,hh,NULL,NULL,i,NULL);
-    HWND title=CreateWindowExW(0,L"STATIC",L"Focus Player",WS_CHILD|WS_VISIBLE,S(108),S(24),S(480),S(50),setup,NULL,i,NULL);
-    HWND subtitle=CreateWindowExW(0,L"STATIC",L"Um vídeo por vez. Concentração sem distrações.",WS_CHILD|WS_VISIBLE,S(110),S(82),S(470),S(29),setup,NULL,i,NULL);
-    duration_label=CreateWindowExW(0,L"STATIC",L"DURAÇÃO (MINUTOS)",WS_CHILD|WS_VISIBLE,S(32),S(140),S(195),S(24),setup,NULL,i,NULL);
-    edit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"25",WS_CHILD|WS_VISIBLE|ES_NUMBER,S(32),S(170),S(175),S(38),setup,NULL,i,NULL);
-    level_label=CreateWindowExW(0,L"STATIC",L"NÍVEL DE CONCENTRAÇÃO",WS_CHILD|WS_VISIBLE,S(230),S(140),S(370),S(24),setup,NULL,i,NULL);
-    modebox=CreateWindowExW(0,L"COMBOBOX",L"",WS_CHILD|WS_VISIBLE|CBS_DROPDOWNLIST|WS_VSCROLL,S(230),S(170),S(360),S(160),setup,NULL,i,NULL);
-    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Normal - reprodução livre");
-    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Leve - cronômetro");
-    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Moderado - confirmar pausas");
-    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Intenso - tela cheia e lembretes");
-    HWND button=CreateWindowExW(0,L"BUTTON",focus_dedicated?L"INICIAR SESSÃO":L"ESCOLHER VÍDEO E INICIAR",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,S(32),S(247),S(558),S(52),setup,(HMENU)1,i,NULL);
+    HWND title=CreateWindowExW(0,L"STATIC",L"Focus Player",WS_CHILD|WS_VISIBLE,
+        S(125),S(27),S(750),S(54),setup,NULL,i,NULL);
+    HWND subtitle=CreateWindowExW(0,L"STATIC",L"Crie sua sessão e mantenha a atenção no que importa.",
+        WS_CHILD|WS_VISIBLE,S(128),S(92),S(750),S(26),setup,NULL,i,NULL);
+    level_label=CreateWindowExW(0,L"STATIC",L"ESCOLHA SEU RITMO",WS_CHILD|WS_VISIBLE,
+        S(48),S(178),S(480),S(31),setup,NULL,i,NULL);
+    duration_label=CreateWindowExW(0,L"STATIC",L"DEFINA A DURAÇÃO",WS_CHILD|WS_VISIBLE,
+        S(649),S(185),S(235),S(31),setup,NULL,i,NULL);
+    modebox=CreateWindowExW(0,L"COMBOBOX",L"",WS_CHILD|CBS_DROPDOWNLIST,
+        0,0,1,1,setup,NULL,i,NULL);
+    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Normal");
+    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Leve");
+    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Moderado");
+    SendMessageW(modebox,CB_ADDSTRING,0,(LPARAM)L"Intenso");
+    for(int k=0;k<4;k++){
+        int col=k%2,row=k/2;
+        mode_cards[k]=CreateWindowExW(0,L"BUTTON",L"",WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
+            S(48+col*271),S(226+row*123),S(252),S(109),setup,(HMENU)(INT_PTR)(ID_MODE_BASE+k),i,NULL);
+    }
+    edit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"25",
+        WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_NUMBER,
+        S(649),S(226),S(238),S(46),setup,(HMENU)(INT_PTR)404,i,NULL);
+    HWND minutes_suffix=CreateWindowExW(0,L"STATIC",L"Digite 0 para assistir até o fim do vídeo.",
+        WS_CHILD|WS_VISIBLE,S(651),S(285),S(240),S(44),setup,NULL,i,NULL);
+    for(int k=0;k<4;k++){
+        WCHAR t[16];swprintf(t,16,L"%d min",quick_values[k]);
+        quick_buttons[k]=CreateWindowExW(0,L"BUTTON",t,
+            WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW,
+            S(648+k*61),S(341),S(56),S(39),setup,(HMENU)(INT_PTR)(ID_QUICK_BASE+k),i,NULL);
+    }
+    HWND button=CreateWindowExW(0,L"BUTTON",focus_dedicated?L"INICIAR SESSÃO":L"ESCOLHER VÍDEO E INICIAR",
+        WS_CHILD|WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON|BS_OWNERDRAW,
+        S(647),S(411),S(242),S(61),setup,(HMENU)(INT_PTR)1,i,NULL);
     note_label=CreateWindowExW(0,L"STATIC",focus_dedicated?
-        L"Modo dedicado: vídeo já selecionado.\\nEsc: sair com confirmação.":
-        L"0 minutos = até o fim do vídeo. Esc = sair com confirmação.\\nSem bloqueio absoluto de aplicativos.",WS_CHILD|WS_VISIBLE,S(32),S(331),S(560),S(55),setup,NULL,i,NULL);
-    HWND controls[]={title,subtitle,duration_label,edit,level_label,modebox,button,note_label};
-    for(int k=0;k<8;k++)SendMessageW(controls[k],WM_SETFONT,(WPARAM)(k==0?title_font:setup_font),TRUE);
+        L"AMBIENTE DEDICADO\nO vídeo já foi selecionado.\nEsc: saída com confirmação.":
+        L"MODO FOCADO\nUse o segundo executável para\nseparar as janelas do Windows.",
+        WS_CHILD|WS_VISIBLE,S(650),S(505),S(240),S(64),setup,NULL,i,NULL);
+    HWND controls[]={title,subtitle,level_label,duration_label,edit,minutes_suffix,button,note_label};
+    for(int k=0;k<8;k++){
+        HFONT font=k==0?title_font:((k==2||k==3)?subhead_font:setup_font);
+        SendMessageW(controls[k],WM_SETFONT,(WPARAM)font,TRUE);
+    }
     BOOL dark=TRUE;
     DwmSetWindowAttribute(setup,20,&dark,sizeof(dark));
-    load_settings();
+    load_settings();refresh_mode_cards();refresh_quick_buttons();
     if(focus_dedicated){
         /* The isolated desktop always runs a focus configuration. */
         SendMessageW(modebox,CB_SETCURSEL,3,0);
-        EnableWindow(modebox,FALSE);
+        EnableWindow(modebox,FALSE);refresh_mode_cards();
     }
     MSG m;while(GetMessageW(&m,NULL,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}
     return 0;
