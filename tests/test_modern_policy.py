@@ -173,7 +173,7 @@ class ModernDesignTests(unittest.TestCase):
         from scripts.build_icon import make_png
         for size in (16, 48, 256):
             data = make_png(size)
-            self.assertTrue(data.startswith(b"\\x89PNG"))
+            self.assertTrue(data.startswith(b"\x89PNG"))
             self.assertGreater(len(data), 200)
 
     def test_text_editor_refuses_clipboard(self):
