@@ -70,3 +70,11 @@ O pacote ZIP inclui `Ferramentas/New-FocusStrictAuditPolicy.ps1` e o XML corresp
 ### Diagnóstico simples de compatibilidade
 
 No ZIP, clique duas vezes em `Diagnosticar-FocusPlayer.cmd` **fora da sessão dedicada**. Ele executa apenas o diagnóstico de leitura, mostra o resultado e salva um relatório em `%TEMP%\FocusPlayer-Diagnostico.txt`. Não requer instalar política AppLocker nem altera a configuração do Windows. A conta de estudos, o teste de restrição e a política de auditoria continuam como funcionalidades experimentais separadas.
+
+## Versão nova — botões e velocidade semelhante ao VLC
+
+Os controles são botões com gradientes, cantos arredondados, realce ao passar o mouse e indicação de foco de teclado. O painel utiliza os controles comuns v6 do Windows, e o reprodutor inclui **slider de velocidade** de 0,25x a 4,00x (posição central = 1x), **menu de velocidades predefinidas** ao clicar no indicador numérico e botões **−/+** para ajustes finos de 0,10x (Shift aumenta o passo para 0,25x). A tecla **=** restaura 1x; as preferências são persistentes. A libVLC pode não aplicar a velocidade solicitada para todos os formatos.
+
+### Restrições no Windows 11 Home — resultado do diagnóstico
+
+O relatório recebido confirmou **Windows CoreSingleLanguage 26H2, AppIDSvc parado (início manual), cmdlets AppLocker indisponíveis, CiTool presente e logs AppLocker habilitados**. Isso **não confirma capacidade de aplicar/reverter regras por usuário**, por isso o player não ativa políticas automaticamente. No pacote estão o diagnóstico e uma nova verificação **somente leitura** das políticas existentes. Consulte `Ferramentas/DIAGNOSTICO-WINDOWS-11-HOME.md`. A restrição efetiva de todos os aplicativos permanece **pendente de um mecanismo gerenciado e testado em conta dedicada**.

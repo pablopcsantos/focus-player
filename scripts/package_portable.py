@@ -16,8 +16,10 @@ FocusPlayer.exe: modo comum.
 FocusPlayer-Foco.exe: escolhe o video no desktop normal, cria outro desktop e inicia o player nele.
 O Explorador e as janelas normais ficam no desktop original.
 
-VELOCIDADE: controles na barra inferior de 0,25x a 4x. Clique no valor
-para restaurar 1x. O programa lembra a ultima velocidade selecionada.
+VELOCIDADE ESTILO VLC: arraste o slider de 0,25x a 4,00x;
+1,00x fica no centro. Clique no indicador numerico para menu de taxas.
+Os botoes -/+ fazem ajustes finos de 0,10x, com Shift de 0,25x.
+Atalho '=' restaura 1x. O programa lembra a velocidade selecionada.
 FocusPlayer.ico: icone personalizado que tambem esta embutido nos EXEs.
 
 NOVA INTERFACE: modos apresentados em cartões e durações rápidas
@@ -51,6 +53,8 @@ with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
     z.write("assets/focus-player.ico","FocusPlayer.ico")
     z.write("scripts/Diagnostico-ControleApps.ps1","Ferramentas/Diagnostico-ControleApps.ps1")
     z.write("scripts/Diagnosticar-FocusPlayer.cmd","Diagnosticar-FocusPlayer.cmd")
+    z.write("scripts/Verificar-Politicas-Windows.ps1","Ferramentas/Verificar-Politicas-Windows.ps1")
+    z.write("docs/DIAGNOSTICO-WINDOWS-11-HOME.md","Ferramentas/DIAGNOSTICO-WINDOWS-11-HOME.md")
     z.write("scripts/New-FocusAuditPolicy.ps1","Ferramentas/New-FocusAuditPolicy.ps1")
     z.write("scripts/Test-FocusAuditPolicy.ps1","Ferramentas/Test-FocusAuditPolicy.ps1")
     z.write("scripts/New-FocusStrictAuditPolicy.ps1","Ferramentas/New-FocusStrictAuditPolicy.ps1")

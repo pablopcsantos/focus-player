@@ -38,3 +38,17 @@ assert "Continue without job confinement" not in launcher
 assert "if(!AssignProcessToJobObject(job,pi.hProcess))" in launcher
 assert launcher.index("if(!AssignProcessToJobObject") < launcher.index("ResumeThread(pi.hThread)")
 assert "O modo dedicado foi cancelado" in launcher
+
+# Playback speed has a VLC-style continuous logarithmic slider, preset menu,
+# fine adjustments, a reset key and a remembered speed preference.
+for snippet in ("TRACKBAR_CLASSW", "TBM_GETPOS", "TrackPopupMenu", "powf(", "logf(", "RatePercent", "show_speed_menu", "set_rate_percent(100,0)"):
+    assert snippet in s, f"Missing VLC-style speed control: {snippet}"
+for snippet in ("SetWindowSubclass", "GradientFill", "WM_MOUSELEAVE", "rounded"):
+    assert snippet in s or snippet=="rounded" and "paint_pill" in s
+assert "msimg32" in Path("CMakeLists.txt").read_text(encoding="utf-8")
+assert "FP_MANIFEST_PATH" in Path("src/focus_player.rc.in").read_text(encoding="utf-8")
+assert "Microsoft.Windows.Common-Controls" in Path("assets/focus-player.manifest").read_text(encoding="utf-8")
+probe=Path("scripts/Verificar-Politicas-Windows.ps1").read_text(encoding="utf-8")
+assert " -lp -json" in probe and "-up" not in probe and "-rp" not in probe
+assert "Set-AppLockerPolicy" not in probe and "Start-Service" not in probe
+print("VLC-speed, Fluent controls and read-only policy probe checks passed")
