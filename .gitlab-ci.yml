@@ -52,4 +52,4 @@ gitlab-release:
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$/'
   script:
     - glab auth login --hostname "$CI_SERVER_HOST" --job-token "$CI_JOB_TOKEN"
-    - glab release create "$CI_COMMIT_TAG" --notes "Versão de desenvolvimento do Focus Player para Windows x64. O arquivo portátil requer libVLC 3.x x64 instalada; o modo foco não restringe o acesso a outros aplicativos do Windows. Consulte o LEIA-ME.txt." --use-package-registry=false dist/FocusPlayer-Windows-x64.zip dist/SHA256SUMS.txt
+    - glab release create "$CI_COMMIT_TAG" --notes "Versão de desenvolvimento do Focus Player para Windows x64. O arquivo portátil requer libVLC 3.x x64 instalada; o modo de desktop separado reduz distrações, mas não garante bloqueio completo de aplicativos. Consulte o LEIA-ME.txt." --use-package-registry=false dist/FocusPlayer-Windows-x64.zip dist/SHA256SUMS.txt

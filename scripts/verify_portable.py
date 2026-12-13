@@ -5,7 +5,7 @@ from zipfile import ZipFile
 
 archive = Path("dist/FocusPlayer-Windows-x64.zip")
 checksums = Path("dist/SHA256SUMS.txt")
-expected = {"FocusPlayer.exe", "FocusPlayer-Foco.exe", "LEIA-ME.txt"}
+expected = {"FocusPlayer.exe", "FocusPlayer-Foco.exe", "FocusPlayer.ico", "LEIA-ME.txt"}
 
 assert archive.is_file() and archive.stat().st_size > 0, "Portable ZIP missing"
 with ZipFile(archive) as bundle:
@@ -15,6 +15,8 @@ with ZipFile(archive) as bundle:
     for name in ("FocusPlayer.exe", "FocusPlayer-Foco.exe"):
         data = bundle.read(name)
         assert len(data) > 2048 and data[:2] == b"MZ", f"{name} is not a valid PE candidate"
+    icon = bundle.read("FocusPlayer.ico")
+    assert icon[:4] == b"\\x00\\x00\\x01\\x00" and icon[4] >= 5, "Icon is not multi-size ICO"
     readme = bundle.read("LEIA-ME.txt").decode("utf-8")
     assert "nao garante bloqueio absoluto" in readme.casefold(), "Required warning absent"
 
