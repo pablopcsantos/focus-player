@@ -8,7 +8,10 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QKeySequence
 
 from .icons import icon
-from .policy import EXIT_PHRASE
+from .policy import (
+    EXIT_PHRASE, MIN_EXIT_PHRASE_LENGTH, MAX_EXIT_PHRASE_LENGTH,
+    normalize_exit_phrase, valid_exit_phrase,
+)
 from .theme import T
 from .windows import dark_titlebar
 
@@ -86,8 +89,11 @@ class ManualTextEdit(QPlainTextEdit):
 
 
 class ConfirmExitDialog(QDialog):
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, phrase: str = EXIT_PHRASE) -> None:
         super().__init__(parent)
+        if not valid_exit_phrase(phrase):
+            raise ValueError("Frase de saída inválida")
+        self.phrase = phrase
         self.setWindowTitle("Encerrar antecipadamente · Focus Player")
         self.setModal(True)
         self.setMinimumSize(590, 412)
@@ -111,7 +117,7 @@ class ConfirmExitDialog(QDialog):
         explain.setWordWrap(True)
         root.addWidget(explain)
 
-        phrase = QLabel(EXIT_PHRASE)
+        phrase = QLabel(self.phrase)
         phrase.setWordWrap(True)
         phrase.setStyleSheet(
             f"background:{T.card_raised}; border:1px solid {T.stroke}; "
@@ -143,7 +149,7 @@ class ConfirmExitDialog(QDialog):
         dark_titlebar(self)
 
     def _validate(self) -> None:
-        correct = self.typed.toPlainText() == EXIT_PHRASE
+        correct = self.typed.toPlainText() == self.phrase
         self.confirm.setEnabled(correct)
         self.status.setText(
             "Frase correta. O encerramento está liberado."
@@ -151,5 +157,81 @@ class ConfirmExitDialog(QDialog):
         )
 
     def _accept_validated(self) -> None:
-        if self.typed.toPlainText() == EXIT_PHRASE:
+        if self.typed.toPlainText() == self.phrase:
             self.accept()
+
+
+class SettingsDialog(QDialog):
+    """Janela de configurações para editar a frase com persistência no chamador."""
+    def __init__(self, parent=None, phrase: str = EXIT_PHRASE):
+        super().__init__(parent)
+        self.setWindowTitle("Configurações · Focus Player")
+        self.setObjectName("ExitDialog")
+        self.setMinimumSize(620, 390)
+        self.resize(720, 460)
+        self.setStyleSheet(
+            "QDialog#ExitDialog {background: #141821; border: 1px solid #333B49;}"
+        )
+        self.saved_phrase = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 28, 28, 28)
+        layout.setSpacing(15)
+        title = QLabel("Configurações")
+        title.setObjectName("Title")
+        layout.addWidget(title)
+        subtitle = QLabel("Frase exigida para encerrar o vídeo antecipadamente")
+        subtitle.setObjectName("Muted")
+        layout.addWidget(subtitle)
+        self.editor = QPlainTextEdit()
+        self.editor.setPlaceholderText("Escreva a frase que deverá ser digitada para encerrar...")
+        self.editor.setPlainText(phrase)
+        self.editor.textChanged.connect(self._validate)
+        self.editor.setMinimumHeight(150)
+        layout.addWidget(self.editor, 1)
+        self.counter = QLabel("")
+        self.counter.setObjectName("Tiny")
+        layout.addWidget(self.counter)
+        info = QLabel(
+            f"A frase deve conter entre {MIN_EXIT_PHRASE_LENGTH} e "
+            f"{MAX_EXIT_PHRASE_LENGTH} caracteres. "
+            "Quebras de linha e espaços repetidos serão reduzidos a espaços simples."
+        )
+        info.setWordWrap(True)
+        info.setObjectName("Muted")
+        layout.addWidget(info)
+        buttons = QHBoxLayout()
+        reset = PillButton("Restaurar padrão")
+        reset.clicked.connect(lambda: self.editor.setPlainText(EXIT_PHRASE))
+        buttons.addWidget(reset)
+        buttons.addStretch()
+        cancel = PillButton("Cancelar")
+        cancel.clicked.connect(self.reject)
+        buttons.addWidget(cancel)
+        self.save_button = PillButton("Salvar frase", kind="primary")
+        self.save_button.clicked.connect(self._save)
+        buttons.addWidget(self.save_button)
+        layout.addLayout(buttons)
+        self._validate()
+
+    def _candidate(self) -> str:
+        return normalize_exit_phrase(self.editor.toPlainText())
+
+    def _validate(self) -> None:
+        phrase = self._candidate()
+        valid = valid_exit_phrase(phrase)
+        self.counter.setText(
+            f"{len(phrase)} caracteres · " +
+            ("Pronta para salvar" if valid else
+             f"Use de {MIN_EXIT_PHRASE_LENGTH} a {MAX_EXIT_PHRASE_LENGTH} caracteres")
+        )
+        self.save_button.setEnabled(valid)
+
+    def _save(self) -> None:
+        candidate = self._candidate()
+        if valid_exit_phrase(candidate):
+            self.saved_phrase = candidate
+            self.accept()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        dark_titlebar(self)
