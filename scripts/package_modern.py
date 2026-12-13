@@ -14,6 +14,7 @@ files = (
     "modern/widgets.py",
     "modern/windows.py",
     "modern/policy.py",
+    "modern/i18n.py",
     "modern/player.py",
     "modern/app.py",
 )

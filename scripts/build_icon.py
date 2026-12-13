@@ -18,9 +18,10 @@ PLAY = (242, 243, 245)   # #F2F3F5 · Qt text
 
 
 def in_triangle(x, y):
-    ax, ay = 114, 83
-    bx, by = 181, 128
-    cx, cy = 114, 173
+    # Triangle centroid: ((112 + 160 + 112) / 3, (98 + 128 + 158) / 3) = (128, 128).
+    ax, ay = 112, 98
+    bx, by = 160, 128
+    cx, cy = 112, 158
     d1 = (x-ax)*(by-ay) - (y-ay)*(bx-ax)
     d2 = (x-bx)*(cy-by) - (y-by)*(cx-bx)
     d3 = (x-cx)*(ay-cy) - (y-cy)*(ax-cx)
