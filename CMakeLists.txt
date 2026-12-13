@@ -7,6 +7,7 @@ add_executable(FocusPlayer WIN32 src/focus_player.c)
 add_executable(FocusPlayer-Foco WIN32 src/focus_desktop.c)
 # Embed the multi-size Windows icon into both programs (Explorer/taskbar).
 set(FP_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/focus-player.ico")
+set(FP_MANIFEST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/focus-player.manifest")
 configure_file(src/focus_player.rc.in "${CMAKE_CURRENT_BINARY_DIR}/focus_player.rc" @ONLY)
 target_sources(FocusPlayer PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/focus_player.rc")
 target_sources(FocusPlayer-Foco PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/focus_player.rc")

@@ -360,13 +360,53 @@ static void key(WPARAM v){
     if(v==VK_RIGHT)v_media_player_set_time(mp,mode==0?t+10000:(t+10000<maxpos?t+10000:maxpos));
     if(v==VK_UP)v_audio_set_volume(mp,v_audio_get_volume(mp)+5);
     if(v==VK_DOWN)v_audio_set_volume(mp,v_audio_get_volume(mp)-5);
-    if(v==VK_OEM_PLUS||v==VK_ADD||v==VK_OEM_6)change_speed(1);
+    if(v==VK_OEM_PLUS){
+        if(GetKeyState(VK_SHIFT)&0x8000)change_speed(1);
+        else set_rate_percent(100,0); /* VLC: '=' restores 1x */
+    }
+    if(v==VK_ADD||v==VK_OEM_6)change_speed(1);
     if(v==VK_OEM_MINUS||v==VK_SUBTRACT||v==VK_OEM_4)change_speed(-1);
     if(v==VK_OEM_NEC_EQUAL)set_rate_percent(100,0);
 }
 static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_TIMER){tick();return 0;}
     if(m==WM_DRAWITEM)return draw_button((const DRAWITEMSTRUCT*)l);
+    if(m==WM_CTLCOLORSTATIC&&speed_slider&&(HWND)l==speed_slider){
+        SetBkColor((HDC)w,RGB(15,23,42));
+        return (LRESULT)setup_brush;
+    }
+    if(m==WM_NOTIFY&&speed_slider){
+        LPNMHDR notification=(LPNMHDR)l;
+        if(notification->hwndFrom==speed_slider&&notification->code==NM_CUSTOMDRAW){
+            LPNMCUSTOMDRAW draw=(LPNMCUSTOMDRAW)l;
+            if(draw->dwDrawStage==CDDS_PREPAINT)return CDRF_NOTIFYITEMDRAW;
+            if(draw->dwDrawStage==CDDS_ITEMPREPAINT&&draw->dwItemSpec==TBCD_CHANNEL){
+                HDC dc=draw->hdc;RECT r=draw->rc;
+                HBRUSH base=CreateSolidBrush(RGB(53,68,90));
+                HPEN outline=CreatePen(PS_SOLID,1,RGB(76,95,117));
+                HGDIOBJ oldb=SelectObject(dc,base),oldp=SelectObject(dc,outline);
+                RoundRect(dc,r.left,r.top,r.right,r.bottom,8,8);
+                SelectObject(dc,oldb);SelectObject(dc,oldp);
+                DeleteObject(base);DeleteObject(outline);
+                int pct=(int)SendMessageW(speed_slider,TBM_GETPOS,0,0);
+                RECT filled=r;
+                filled.right=filled.left+MulDiv((r.right-r.left),pct,100);
+                HBRUSH accent=CreateSolidBrush(RGB(45,212,191));
+                FillRect(dc,&filled,accent);DeleteObject(accent);
+                return CDRF_SKIPDEFAULT;
+            }
+            if(draw->dwDrawStage==CDDS_ITEMPREPAINT&&draw->dwItemSpec==TBCD_THUMB){
+                HDC dc=draw->hdc;RECT r=draw->rc;
+                HBRUSH brush=CreateSolidBrush(RGB(237,252,252));
+                HPEN pen=CreatePen(PS_SOLID,2,RGB(21,164,154));
+                HGDIOBJ oldb=SelectObject(dc,brush),oldp=SelectObject(dc,pen);
+                Ellipse(dc,r.left+1,r.top+1,r.right-1,r.bottom-1);
+                SelectObject(dc,oldb);SelectObject(dc,oldp);
+                DeleteObject(brush);DeleteObject(pen);
+                return CDRF_SKIPDEFAULT;
+            }
+        }
+    }
     if(m==WM_HSCROLL&&speed_slider&&(HWND)l==speed_slider){
         if(!slider_sync){
             int pos=(int)SendMessageW(speed_slider,TBM_GETPOS,0,0);
