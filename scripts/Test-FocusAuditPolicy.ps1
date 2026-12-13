@@ -23,14 +23,15 @@ if($exe.Count -ne 1 -or $exe[0].EnforcementMode -ne 'AuditOnly'){
 }
 $player=(Resolve-Path -LiteralPath $PlayerDir).ProviderPath
 $targets=[ordered]@{
-  'Focus Player'=Join-Path $player 'FocusPlayer.exe'
-  'Focus launcher'=Join-Path $player 'FocusPlayer-Foco.exe'
-  'Explorer'=Join-Path $env:windir 'explorer.exe'
-  'Prompt de comando'=Join-Path $env:windir 'System32\cmd.exe'
-  'PowerShell'=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  'Notepad'=Join-Path $env:windir 'System32\notepad.exe'
+  'Focus Player'=(Join-Path $player 'FocusPlayer.exe')
+  'Focus launcher'=(Join-Path $player 'FocusPlayer-Foco.exe')
+  'Explorer'=(Join-Path $env:windir 'explorer.exe')
+  'Prompt de comando'=(Join-Path $env:windir 'System32\cmd.exe')
+  'PowerShell'=(Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe')
+  'Notepad'=(Join-Path $env:windir 'System32\notepad.exe')
 }
-$edgeDir=(Get-Item 'Env:ProgramFiles(x86)' -ErrorAction SilentlyContinue).Value
+$edgeItem=Get-Item -LiteralPath 'Env:ProgramFiles(x86)' -ErrorAction SilentlyContinue
+$edgeDir=if($null -ne $edgeItem){$edgeItem.Value}else{$env:ProgramFiles}
 if($edgeDir){
   $edge=Join-Path $edgeDir 'Microsoft\Edge\Application\msedge.exe'
   if(Test-Path -LiteralPath $edge -PathType Leaf){$targets['Microsoft Edge']=$edge}
