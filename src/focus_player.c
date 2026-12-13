@@ -9,6 +9,7 @@
 #include <shellapi.h>
 #include <dwmapi.h>
 #include <commctrl.h>
+#include <uxtheme.h>
 #include <math.h>
 #include "focus_exit_confirmation.h"
 #define VLC_API(X) \
@@ -615,7 +616,9 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==WM_TIMER){tick();return 0;}
     if(m==WM_DRAWITEM)return draw_button((const DRAWITEMSTRUCT*)l);
     if(m==WM_CTLCOLORSTATIC &&
-       (l==(LPARAM)speed_slider||l==(LPARAM)timeline_slider||l==(LPARAM)volume_slider)){
+       (l==(LPARAM)speed_slider||l==(LPARAM)timeline_slider||
+        l==(LPARAM)volume_slider||l==(LPARAM)timeline_label)){
+        SetTextColor((HDC)w,RGB(222,235,245));
         SetBkColor((HDC)w,RGB(15,23,42));
         return (LRESULT)setup_brush;
     }
@@ -718,7 +721,7 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
     }
     if(m==WM_GETMINMAXINFO){
         MINMAXINFO *info=(MINMAXINFO*)l;
-        info->ptMinTrackSize.x=1050;info->ptMinTrackSize.y=430;
+        info->ptMinTrackSize.x=1010;info->ptMinTrackSize.y=430;
         return 0;
     }
     if(m==WM_ACTIVATEAPP){
@@ -964,6 +967,14 @@ static LRESULT CALLBACK setup_proc(HWND h,UINT m,WPARAM w,LPARAM l){
         RoundRect(dc,dp(24),dp(156),dp(610),dp(582),dp(23),dp(23));
         RoundRect(dc,dp(623),dp(156),dp(915),dp(582),dp(23),dp(23));
         SelectObject(dc,oldb);SelectObject(dc,oldp);DeleteObject(edge);
+        /* Native edit control with a Fluent-like rounded container instead
+           of a dated 3D sunken client edge. */
+        HBRUSH inputbrush=CreateSolidBrush(RGB(30,46,70));
+        HPEN inputpen=CreatePen(PS_SOLID,1,RGB(70,94,118));
+        HGDIOBJ ob=SelectObject(dc,inputbrush),op=SelectObject(dc,inputpen);
+        RoundRect(dc,dp(641),dp(221),dp(896),dp(279),dp(14),dp(14));
+        SelectObject(dc,ob);SelectObject(dc,op);
+        DeleteObject(inputbrush);DeleteObject(inputpen);
         HBRUSH line=CreateSolidBrush(RGB(45,212,191));
         RECT accent={dp(38),dp(143),dp(174),dp(148)};FillRect(dc,&accent,line);DeleteObject(line);
         HICON logo=LoadIconW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(1));
@@ -1009,7 +1020,14 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
     WNDCLASSW c={0};c.lpfnWndProc=setup_proc;c.hInstance=i;c.lpszClassName=L"FocusSetup";
     c.hCursor=LoadCursorW(NULL,IDC_ARROW);c.hIcon=LoadIconW(i,MAKEINTRESOURCEW(1));c.hbrBackground=setup_brush;RegisterClassW(&c);
     c.lpfnWndProc=screen_proc;c.lpszClassName=L"FocusScreen";c.hbrBackground=(HBRUSH)GetStockObject(BLACK_BRUSH);RegisterClassW(&c);
-    HDC dc=GetDC(NULL);int d=GetDeviceCaps(dc,LOGPIXELSX);ReleaseDC(NULL,dc);ui_dpi=d;
+    HDC dc=GetDC(NULL);int d=GetDeviceCaps(dc,LOGPIXELSX);ReleaseDC(NULL,dc);
+    /* Keep the preparation window visible at 125–200% display scale. */
+    int availw=GetSystemMetrics(SM_CXSCREEN)-24;
+    int availh=GetSystemMetrics(SM_CYSCREEN)-62;
+    if(availw>0 && MulDiv(944,d,96)>availw)d=MulDiv(availw,96,944);
+    if(availh>0 && MulDiv(686,d,96)>availh)d=MulDiv(availh,96,686);
+    if(d<72)d=72;
+    ui_dpi=d;
 #define S(v) MulDiv(v,d,96)
     setup_font=CreateFontW(-S(16),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
     title_font=CreateFontW(-S(30),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
@@ -1039,9 +1057,13 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
             S(48+col*271),S(226+row*123),S(252),S(109),setup,(HMENU)(INT_PTR)(ID_MODE_BASE+k),i,NULL);
         style_button(mode_cards[k]);
     }
-    edit=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"25",
-        WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_NUMBER,
-        S(649),S(226),S(238),S(46),setup,(HMENU)(INT_PTR)404,i,NULL);
+    edit=CreateWindowExW(0,L"EDIT",L"25",
+        WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_NUMBER|ES_AUTOHSCROLL,
+        S(655),S(236),S(226),S(31),setup,(HMENU)(INT_PTR)404,i,NULL);
+    if(edit){
+        SendMessageW(edit,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELPARAM(10,10));
+        SetWindowTheme(edit,L"Explorer",NULL);
+    }
     HWND minutes_suffix=CreateWindowExW(0,L"STATIC",
         L"0 = até o fim do vídeo.\nIntenso: minutos são meta, não limite.",
         WS_CHILD|WS_VISIBLE,S(651),S(285),S(240),S(44),setup,NULL,i,NULL);
