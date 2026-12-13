@@ -95,7 +95,7 @@ modern-windows-exe:
     - python -m pip install --disable-pip-version-check --upgrade pip
     - python -m pip install --disable-pip-version-check -r modern/requirements.txt "pyinstaller>=6.10,<7"
     - $env:QT_QPA_PLATFORM = "offscreen"
-    - python scripts/smoke_modern_gui.py
+    - python -m scripts.smoke_modern_gui
     - $env:QT_QPA_PLATFORM = ""
     - python -m PyInstaller --noconfirm --clean --onefile --windowed --name FocusPlayer-Modern --icon assets/focus-player.ico --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
     - if (!(Test-Path "dist/FocusPlayer-Modern.exe")) { throw "EXE ausente" }
@@ -119,7 +119,7 @@ modern-gui-smoke:
     - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libegl1 libgl1 libglib2.0-0 libdbus-1-3 libxkbcommon0 libfreetype6 libfontconfig1 libx11-6 libxrender1
     - python -m pip install --disable-pip-version-check -r modern/requirements.txt
   script:
-    - python scripts/smoke_modern_gui.py
+    - python -m scripts.smoke_modern_gui
   artifacts:
     when: always
     paths:

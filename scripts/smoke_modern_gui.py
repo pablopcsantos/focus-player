@@ -1,6 +1,6 @@
 """Exercita a GUI real do Qt em modo offscreen, inclusive o fim do vídeo.
 
-Uso: QT_QPA_PLATFORM=offscreen python scripts/smoke_modern_gui.py
+Uso: QT_QPA_PLATFORM=offscreen python -m scripts.smoke_modern_gui
 Não requer VLC nem vídeo; o backend é substituído só durante o teste.
 """
 import os
