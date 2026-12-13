@@ -83,7 +83,7 @@ def main():
             current.confirm.click()
 
         QTimer.singleShot(0, confirm_exit)
-        w._request_exit()
+        w.leave_button.click()  # User-visible Encerrar button
         assert w.session is None, "A sessão não foi encerrada após digitação válida"
         assert w.pages.currentWidget() is w.home, "A interface não retornou ao início"
         assert ("stop", None) in events, "O mecanismo VLC não recebeu stop"
@@ -98,7 +98,23 @@ def main():
         assert w.session is not None
         assert w.pages.currentWidget() is w.player_page
 
+        # Enter também confirma após digitar exatamente a frase.
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        def press_enter():
+            current = w._exit_dialog
+            current.typed.setPlainText(CUSTOM)
+            QTest.keyClick(current.typed, Qt.Key.Key_Return)
+
+        QTimer.singleShot(0, press_enter)
+        w.leave_button.click()
+        assert w.session is None
+        assert sum(event == ("stop", None) for event in events) == 2
+
         # Fim natural dispensa frase.
+        w.session = FocusSession("Intenso", 25, CUSTOM)
+        w.pages.setCurrentWidget(w.player_page)
         w._completed()
         assert w.session is None
         assert ("history", "Vídeo concluído") in events
