@@ -23,6 +23,7 @@ from .player import VLCBackend
 from .policy import FocusSession, MODES, EXIT_PHRASE
 from .theme import T, qss
 from .widgets import ConfirmExitDialog, GradientBackground, PillButton, Surface
+from .windows import dark_titlebar
 
 
 def mmss(ms: int) -> str:
@@ -708,6 +709,10 @@ class FocusWindow(QMainWindow):
             shortcut = QShortcut(QKeySequence(seq), self)
             shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
             shortcut.activated.connect(lambda callback=callback: callback() if self.session else None)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        dark_titlebar(self)
 
     def closeEvent(self, event):
         if self.session and not self._force_close:

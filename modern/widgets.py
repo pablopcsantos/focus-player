@@ -10,6 +10,7 @@ from PySide6.QtGui import QKeySequence
 from .icons import icon
 from .policy import EXIT_PHRASE
 from .theme import T
+from .windows import dark_titlebar
 
 
 class GradientBackground(QWidget):
@@ -136,6 +137,10 @@ class ConfirmExitDialog(QDialog):
         self.confirm.clicked.connect(self._accept_validated)
         actions.addWidget(self.confirm)
         root.addLayout(actions)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        dark_titlebar(self)
 
     def _validate(self) -> None:
         correct = self.typed.toPlainText() == EXIT_PHRASE
