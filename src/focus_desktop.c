@@ -32,7 +32,10 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR args,int show){
     picker.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
     if(!GetOpenFileNameW(&picker))return 0;
 
-    HDESK isolated=CreateDesktopW(L"FocusPlayerSession",NULL,NULL,0,GENERIC_ALL,NULL);
+    WCHAR desktop_name[72];
+    swprintf(desktop_name,72,L"FocusPlayer_%lu_%llu",
+             (unsigned long)GetCurrentProcessId(),(unsigned long long)GetTickCount64());
+    HDESK isolated=CreateDesktopW(desktop_name,NULL,NULL,0,GENERIC_ALL,NULL);
     if(!isolated){
         MessageBoxW(NULL,L"Não foi possível criar desktop separado.",L"Focus Player",MB_ICONERROR);
         return 1;
@@ -41,7 +44,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE prev,PWSTR args,int show){
     swprintf(cmd,sizeof(cmd)/sizeof(cmd[0]),L"\"%ls\" --focus-file \"%ls\"",path,file);
 
     STARTUPINFOW si={0};PROCESS_INFORMATION pi={0};
-    si.cb=sizeof(si);si.lpDesktop=L"FocusPlayerSession";
+    si.cb=sizeof(si);si.lpDesktop=desktop_name;
     BOOL launched=CreateProcessW(path,cmd,NULL,NULL,FALSE,0,NULL,NULL,&si,&pi);
     if(!launched){
         CloseDesktop(isolated);

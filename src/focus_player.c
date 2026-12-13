@@ -276,6 +276,7 @@ static void start(void){
     v_media_player_set_hwnd(mp,video_window);
     v_video_set_key_input(mp,0);v_video_set_mouse_input(mp,0);
     if(v_media_player_play(mp)!=0){finish(L"Não foi possível iniciar a reprodução.");return;}
+    SetThreadExecutionState(ES_CONTINUOUS|ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED);
     last=GetTickCount64();session_start=last;SetTimer(screen,1,250,NULL);
 }
 static LRESULT CALLBACK setup_proc(HWND h,UINT m,WPARAM w,LPARAM l){
@@ -363,6 +364,11 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
     BOOL dark=TRUE;
     DwmSetWindowAttribute(setup,20,&dark,sizeof(dark));
     load_settings();
+    if(focus_dedicated){
+        /* The isolated desktop always runs a focus configuration. */
+        SendMessageW(modebox,CB_SETCURSEL,3,0);
+        EnableWindow(modebox,FALSE);
+    }
     MSG m;while(GetMessageW(&m,NULL,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}
     return 0;
 }
