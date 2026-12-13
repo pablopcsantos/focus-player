@@ -1,6 +1,5 @@
 #ifndef FOCUS_EXIT_CONFIRMATION_H
 #define FOCUS_EXIT_CONFIRMATION_H
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
 /* Returns TRUE only after the user manually retypes the long phrase.

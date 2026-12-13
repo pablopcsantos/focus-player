@@ -1,6 +1,4 @@
 #define _WIN32_WINNT 0x0A00
-#define UNICODE
-#define _UNICODE
 #include <windows.h>
 #include <commctrl.h>
 #include <dwmapi.h>
