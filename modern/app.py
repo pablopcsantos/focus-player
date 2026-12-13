@@ -135,6 +135,7 @@ class FocusWindow(QMainWindow):
         self.settings_button = PillButton("", glyph="sliders")
         self.settings_button.setObjectName("Secondary")
         self.settings_button.setFixedSize(42, 42)
+        self.settings_button.setStyleSheet("QPushButton {padding: 5px;}")
         self.settings_button.setToolTip("Configurações")
         self.settings_button.setAccessibleName("Configurações")
         self.settings_button.clicked.connect(self._open_settings)
@@ -406,10 +407,13 @@ class FocusWindow(QMainWindow):
         self.timeline.setEnabled(length_ms > 0)
         self.timestamp.setText(f"{mmss(current_ms)} / {mmss(length_ms)}")
         elapsed = int(self.session.watched_seconds * 1000)
-        self.session_info.setText(
-            f"Meta atingida · {mmss(elapsed)}" if self.session.reached_goal
-            else f"Tempo estudado · {mmss(elapsed)}"
-        )
+        if self.session.mode == "Normal":
+            self.session_info.setText(f"Reprodução livre · {mmss(elapsed)}")
+        else:
+            self.session_info.setText(
+                f"Meta atingida · {mmss(elapsed)}" if self.session.reached_goal
+                else f"Tempo estudado · {mmss(elapsed)}"
+            )
         if self.session.ends_at_goal and self.session.reached_goal:
             self._end_session("Meta de duração concluída")
             return
