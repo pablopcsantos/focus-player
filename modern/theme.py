@@ -161,6 +161,13 @@ def qss(t: Theme = T) -> str:
     QMenu::item {{padding: 9px 24px; border-radius: 10px;}}
     QMenu::item:selected {{background: #354335; color: {t.accent};}}
     QMenu::separator {{height: 1px; background: {t.stroke}; margin: 6px 10px;}}
+    QStatusBar {{
+        background-color: {t.bg};
+        color: {t.muted};
+        border-top: 1px solid {t.stroke_soft};
+        padding: 3px 12px;
+    }}
+    QStatusBar::item {{border: none;}}
     QScrollArea, QScrollArea>QWidget>QWidget {{background: transparent; border: none;}}
     QScrollBar:vertical {{background: transparent; width: 8px; border: none;}}
     QScrollBar::handle:vertical {{background: #454E5A; border-radius: 4px; min-height: 26px;}}

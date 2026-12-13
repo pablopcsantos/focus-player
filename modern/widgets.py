@@ -1,5 +1,5 @@
 """Componentes reutilizáveis para a interface Qt escura."""
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
+from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QRadialGradient
 from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
@@ -30,7 +30,7 @@ class GradientBackground(QWidget):
             blob.setColorAt(0, tint)
             blob.setColorAt(1, QColor(0, 0, 0, 0))
             painter.fillRect(rect, blob)
-        super().paintEvent(event)
+        painter.end()
 
 
 class PillButton(QPushButton):
@@ -44,7 +44,7 @@ class PillButton(QPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         if glyph:
             self.setIcon(icon(glyph, T.accent_text if kind == "primary" else T.text))
-            self.setIconSize(self.iconSize().expandedTo(self.sizeHint() / 5))
+            self.setIconSize(QSize(19, 19))
 
 
 class Surface(QFrame):

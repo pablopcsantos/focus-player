@@ -17,6 +17,7 @@ class VLCBackend(QObject):
         self.instance = None
         self.player = None
         self._vlc = None
+        self._dll_handles = []
         self._ended = False
         self._timer = QTimer(self)
         self._timer.setInterval(240)
@@ -33,14 +34,17 @@ class VLCBackend(QObject):
         if self.player is not None:
             return
         try:
-            import vlc
-            self._vlc = vlc
+            # python-vlc can load libVLC during import on Windows; set its
+            # DLL search directory *before* importing the binding.
             if os.name == "nt" and hasattr(os, "add_dll_directory"):
-                for base in (os.environ.get("ProgramFiles", ""),
-                             os.environ.get("ProgramFiles(x86)", "")):
+                for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+                    if not base:
+                        continue
                     directory = Path(base) / "VideoLAN" / "VLC"
                     if directory.is_dir():
-                        os.add_dll_directory(str(directory))
+                        self._dll_handles.append(os.add_dll_directory(str(directory)))
+            import vlc
+            self._vlc = vlc
             self.instance = vlc.Instance("--no-video-title-show", "--quiet")
             if self.instance is None:
                 raise RuntimeError("A libVLC não pôde ser inicializada.")
