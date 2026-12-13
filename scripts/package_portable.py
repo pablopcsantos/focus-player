@@ -20,6 +20,15 @@ VELOCIDADE: controles na barra inferior de 0,25x a 4x. Clique no valor
 para restaurar 1x. O programa lembra a ultima velocidade selecionada.
 FocusPlayer.ico: icone personalizado que tambem esta embutido nos EXEs.
 
+NOVA INTERFACE: modos apresentados em cartões e durações rápidas
+de 15, 25, 45 e 60 minutos, com edição manual disponível.
+JOB OBJECT: o launcher limita processos filhos do player, mas programas
+iniciados pelo Windows fora desse processo não são bloqueados.
+Ferramentas/: diagnóstico Windows somente leitura e gerador de proposta
+AppLocker em AUDITORIA. Nenhum script implanta bloqueios por padrão.
+Não aplique a proposta AppLocker sem ensaios e conta administrativa de
+recuperação; consulte Ferramentas/APPLOCKER-AUDITORIA.md.
+
 IMPORTANTE:
 - O modo desktop separado nao e uma politica de controle de aplicativos.
 - Nao garante bloqueio absoluto; Ctrl+Alt+Del e mecanismos de recuperacao
@@ -36,6 +45,9 @@ archive=root/"FocusPlayer-Windows-x64.zip"
 with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
     for f in files:z.write(f,f.name)
     z.write("assets/focus-player.ico","FocusPlayer.ico")
+    z.write("scripts/Diagnostico-ControleApps.ps1","Ferramentas/Diagnostico-ControleApps.ps1")
+    z.write("scripts/New-FocusAuditPolicy.ps1","Ferramentas/New-FocusAuditPolicy.ps1")
+    z.write("docs/APPLOCKER-AUDITORIA.md","Ferramentas/APPLOCKER-AUDITORIA.md")
     z.writestr("LEIA-ME.txt",readme)
 digest=hashlib.sha256(archive.read_bytes()).hexdigest()
 (root/"SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n")

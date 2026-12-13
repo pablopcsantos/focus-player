@@ -16,6 +16,7 @@ Os executáveis são compilados para x64 pelo GitLab CI usando MinGW-w64. O arqu
 
 ## Experiência
 
+- Painel de preparação redesenhado com cartões para os quatro níveis, seleção visual, durações rápidas de 15/25/45/60 minutos e entrada manual.
 - Interface escura com identidade visual e ícone próprio (ICO multirresolução embutido no EXE e arquivo SVG de referência).
 - Sessões de 0 (até o fim do vídeo) a 240 minutos; configuração lembrada por usuário.
 - Quatro modos: Normal, Leve, Moderado e Intenso. No desktop dedicado, o modo Intenso é utilizado por padrão e a opção de trocar fica desabilitada.
@@ -27,9 +28,17 @@ Os executáveis são compilados para x64 pelo GitLab CI usando MinGW-w64. O arqu
 
 ## Desktop dedicado no Windows Home
 
-O launcher utiliza `CreateDesktopW` e `SwitchDesktop`, sem exigir Windows Pro, Enterprise, permissões de administrador ou modificar o shell. O vídeo é selecionado **antes** de entrar no ambiente dedicado, evitando o seletor de arquivos durante o foco. O launcher restaura o desktop original quando o player termina.
+O launcher utiliza `CreateDesktopW` e `SwitchDesktop`, sem exigir Windows Pro, Enterprise, permissões de administrador ou modificar o shell. Um Job Object limita a execução de processos **filhos do player**, mas não restringe aplicativos iniciados por outros processos do Windows. O vídeo é selecionado **antes** de entrar no ambiente dedicado, evitando o seletor de arquivos durante o foco. O launcher restaura o desktop original quando o player termina.
 
 As janelas preexistentes do Explorador e de outros programas não aparecem no novo desktop. Porém, outros processos continuam ativos; esse recurso não substitui controle de execução, Assigned Access, AppLocker, políticas administrativas ou um ambiente de quiosque completo.
+
+## Caminho para bloqueio de programas (AppLocker)
+
+A partir de KB5024351, Windows 11 Home pode aplicar políticas AppLocker. Ainda não confirmamos a disponibilidade da administração das políticas no computador de destino nem a confiabilidade de reversão.
+
+O ZIP inclui as ferramentas **sem aplicação de restrições** em `Ferramentas/`: `Diagnostico-ControleApps.ps1` (leitura) e `New-FocusAuditPolicy.ps1` (gera XML com `EnforcementMode="AuditOnly"`, sem instalar). Use-as apenas se optar por realizar os testes com uma conta Windows padrão de estudos separada de uma conta administrativa. As regras candidatas **ainda permitem Explorer na conta dedicada**, por necessidade de estudar a inicialização do shell. **Não são uma solução de bloqueio pronta.**
+
+Veja `docs/APPLOCKER-AUDITORIA.md` no repositório e documentação oficial Microsoft.
 
 ## Compilação
 
