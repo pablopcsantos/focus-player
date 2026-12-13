@@ -7,7 +7,9 @@ archive = Path("dist/FocusPlayer-Windows-x64.zip")
 checksums = Path("dist/SHA256SUMS.txt")
 expected = {"FocusPlayer.exe", "FocusPlayer-Foco.exe", "FocusPlayer.ico", "LEIA-ME.txt",
             "Ferramentas/Diagnostico-ControleApps.ps1", "Ferramentas/New-FocusAuditPolicy.ps1",
-            "Ferramentas/APPLOCKER-AUDITORIA.md", "Ferramentas/Test-FocusAuditPolicy.ps1"}
+            "Ferramentas/APPLOCKER-AUDITORIA.md", "Ferramentas/Test-FocusAuditPolicy.ps1",
+            "Ferramentas/New-FocusStrictAuditPolicy.ps1", "Ferramentas/Get-FocusAppLockerEvents.ps1",
+            "Ferramentas/AppLocker-FocusAudit.template.xml", "Ferramentas/ETAPA-2-BLOQUEIO-APPS.md"}
 
 assert archive.is_file() and archive.stat().st_size > 0, "Portable ZIP missing"
 with ZipFile(archive) as bundle:
@@ -24,6 +26,13 @@ with ZipFile(archive) as bundle:
     assert re.search(r"(?im)^\s*(?:&\s*)?(?:Set-AppLockerPolicy|Import-AppLockerPolicy)\s", audit) is None, (
         "AppLocker generator must never apply a policy"
     )
+    strict = bundle.read("Ferramentas/AppLocker-FocusAudit.template.xml").decode("utf-8")
+    import xml.etree.ElementTree as ET
+    rules = ET.fromstring(strict).findall("./RuleCollection")
+    assert len(rules)==1 and rules[0].attrib.get("EnforcementMode")=="AuditOnly"
+    deny = rules[0].findall("./FilePathRule")
+    assert len(deny)==2 and deny[1].attrib.get("Action")=="Deny"
+    assert deny[1].attrib.get("UserOrGroupSid")=="__FOCUS_SID__"
     icon = bundle.read("FocusPlayer.ico")
     assert icon[:4] == b"\x00\x00\x01\x00" and icon[4] >= 5, "Icon is not multi-size ICO"
     readme = bundle.read("LEIA-ME.txt").decode("utf-8")

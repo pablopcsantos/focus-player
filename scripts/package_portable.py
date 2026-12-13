@@ -26,8 +26,12 @@ JOB OBJECT: o launcher limita processos filhos do player, mas programas
 iniciados pelo Windows fora desse processo não são bloqueados.
 Ferramentas/: diagnóstico Windows somente leitura e gerador de proposta
 AppLocker em AUDITORIA. Nenhum script implanta bloqueios por padrão.
-Não aplique a proposta AppLocker sem ensaios e conta administrativa de
-recuperação; consulte Ferramentas/APPLOCKER-AUDITORIA.md.
+Ferramentas/ traz uma proposta mais restritiva por usuário (AUDITORIA):
+New-FocusStrictAuditPolicy.ps1 e AppLocker-FocusAudit.template.xml.
+Consulte Ferramentas/ETAPA-2-BLOQUEIO-APPS.md e rode o diagnóstico.
+NENHUM script aplica ou ativa políticas. O desktop separado NÃO é
+um bloqueio de execução global. Nao aplique a proposta AppLocker sem
+ensaios, auditoria e conta administrativa de recuperacao.
 
 IMPORTANTE:
 - O modo desktop separado nao e uma politica de controle de aplicativos.
@@ -48,6 +52,10 @@ with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
     z.write("scripts/Diagnostico-ControleApps.ps1","Ferramentas/Diagnostico-ControleApps.ps1")
     z.write("scripts/New-FocusAuditPolicy.ps1","Ferramentas/New-FocusAuditPolicy.ps1")
     z.write("scripts/Test-FocusAuditPolicy.ps1","Ferramentas/Test-FocusAuditPolicy.ps1")
+    z.write("scripts/New-FocusStrictAuditPolicy.ps1","Ferramentas/New-FocusStrictAuditPolicy.ps1")
+    z.write("scripts/Get-FocusAppLockerEvents.ps1","Ferramentas/Get-FocusAppLockerEvents.ps1")
+    z.write("security/AppLocker-FocusAudit.template.xml","Ferramentas/AppLocker-FocusAudit.template.xml")
+    z.write("docs/ETAPA-2-BLOQUEIO-APPS.md","Ferramentas/ETAPA-2-BLOQUEIO-APPS.md")
     z.write("docs/APPLOCKER-AUDITORIA.md","Ferramentas/APPLOCKER-AUDITORIA.md")
     z.writestr("LEIA-ME.txt",readme)
 digest=hashlib.sha256(archive.read_bytes()).hexdigest()
