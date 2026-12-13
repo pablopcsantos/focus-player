@@ -74,6 +74,24 @@ class FocusDomainTests(unittest.TestCase):
         session.mark_completed()
         self.assertTrue(session.early_exit(""))
 
+    def test_modes_distinct_behavior_and_goal(self):
+        normal = FocusSession("Normal", 1)
+        light = FocusSession("Leve", 1)
+        medium = FocusSession("Moderado", 1)
+        intense = FocusSession("Intenso", 1)
+        self.assertFalse(normal.is_focus)
+        self.assertFalse(normal.ends_at_goal)
+        self.assertFalse(normal.requires_pause_confirmation)
+        self.assertFalse(light.always_on_top)
+        self.assertTrue(light.ends_at_goal)
+        self.assertFalse(light.requires_pause_confirmation)
+        self.assertTrue(medium.ends_at_goal)
+        self.assertTrue(medium.requires_pause_confirmation)
+        self.assertTrue(intense.always_on_top)
+        self.assertFalse(intense.ends_at_goal)
+        self.assertTrue(intense.requires_pause_confirmation)
+        self.assertFalse(FocusSession("Leve", 0).ends_at_goal)
+
     def test_modes(self):
         self.assertEqual(len(MODES), 4)
         with self.assertRaises(ValueError):
@@ -125,6 +143,38 @@ class ModernDesignTests(unittest.TestCase):
         for required in ("set_hwnd", "video_get_spu_description", "audio_get_track_description",
                          "video_take_snapshot", "audio_set_volume"):
             self.assertIn(required, player)
+
+    def test_compact_launcher_without_history_or_title(self):
+        src = Path("modern/app.py").read_text(encoding="utf-8")
+        self.assertIn("self.resize(615, 316)", src)
+        self.assertIn("self.setMinimumSize(590, 300)", src)
+        self.assertIn("window.show()", src)
+        self.assertNotIn("window.showMaximized()", src)
+        self.assertNotIn('label("Focus Player"', src)
+        self.assertNotIn("Histórico", src)
+        self.assertNotIn("_history_file", src)
+        self.assertNotIn("_save_history", src)
+        self.assertIn('glyph="sliders"', src)
+
+    def test_settings_has_mode_duration_guidance(self):
+        src = Path("modern/widgets.py").read_text(encoding="utf-8")
+        for term in (
+            'self.tabs.addTab(explanations, "Modos e duração")',
+            "Normal", "Leve", "Moderado", "Intenso",
+            "Como funciona a Duração", "não é contabilizado",
+            "até o vídeo terminar", "tempo",
+        ):
+            self.assertIn(term, src)
+
+    def test_branded_icon_source_matches_theme(self):
+        svg = Path("assets/focus-player.svg").read_text(encoding="utf-8")
+        for color in ("#151922", "#D7F178", "#F2F3F5"):
+            self.assertIn(color, svg)
+        from scripts.build_icon import make_png
+        for size in (16, 48, 256):
+            data = make_png(size)
+            self.assertTrue(data.startswith(b"\\x89PNG"))
+            self.assertGreater(len(data), 200)
 
     def test_text_editor_refuses_clipboard(self):
         editor = Path("modern/widgets.py").read_text(encoding="utf-8")
