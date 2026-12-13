@@ -22,7 +22,7 @@ Os executáveis são compilados para x64 pelo GitLab CI usando MinGW-w64. O arqu
 - Quatro modos: Normal, Leve, Moderado e **Intenso (tela cheia sempre no topo)**. No desktop dedicado, o modo Intenso é utilizado por padrão e a opção de trocar fica desabilitada. No modo Intenso, o vídeo continua até terminar; a duração em minutos funciona como **meta**, não como encerramento antecipado.
 - Botões visíveis para pausar/retomar, diminuir/aumentar a velocidade e restaurar 1x.
 - Velocidades 0,25x, 0,50x, 0,75x, 1,00x, 1,25x, 1,50x, 1,75x, 2,00x, 2,50x, 3,00x e 4,00x, conforme suporte da mídia e libVLC.
-- Atalhos: Espaço pausa, `+`/`-` alteram velocidade, setas ↑/↓ volume, ←/→ saltam 10s (avanço limitado conforme modo), Esc pede confirmação para encerrar.
+- Atalhos: Espaço pausa, `+`/`-` alteram velocidade, setas ↑/↓ volume, ←/→ saltam 10s (avanço limitado conforme modo), Esc exige digitação da frase de encerramento.
 - Barra de progresso e contagem local de interrupções.
 - Histórico local de sessões em `%LOCALAPPDATA%\FocusPlayer\sessions.tsv`, sem envio a servidores.
 
@@ -83,6 +83,22 @@ O relatório recebido confirmou **Windows CoreSingleLanguage 26H2, AppIDSvc para
 
 No modo **Intenso** (também ativado automaticamente pelo `FocusPlayer-Foco.exe`), a janela de reprodução cobre toda a área virtual de monitores, sem bordas e com prioridade `WS_EX_TOPMOST`. O `SetWindowPos(HWND_TOPMOST)` confirma a prioridade. A janela pode permanecer acima de **aplicativos comuns**, mesmo quando eles recebem foco. A aplicação acompanha uma mudança de resolução/displays e remove `HWND_TOPMOST` ao terminar ou encerrar o vídeo.
 
-O vídeo segue até seu fim normal, independentemente de atingir a meta de minutos configurada. **Esc**, fechar a janela e o botão **Encerrar** continuam disponíveis mediante confirmação, para evitar que uma falha de mídia ou necessidade urgente prenda a sessão. Falha de reprodução ou espera superior a 30 segundos também encerra a janela. O Windows conserva mecanismos como **Ctrl+Alt+Del**, e outras janelas topmost podem aparecer acima. Isso **não** é controle de execução de processos, bloqueio inviolável, nem alteração de políticas do Windows.
+O vídeo segue até seu fim normal, independentemente de atingir a meta de minutos configurada. **Esc**, fechar a janela e o botão **Encerrar** abrem o diálogo que exige digitação manual da frase longa. Em emergência, o Windows mantém **Ctrl+Alt+Del** e outros mecanismos de recuperação do sistema. Falha de reprodução ou espera superior a 30 segundos também encerra a janela. O Windows conserva mecanismos como **Ctrl+Alt+Del**, e outras janelas topmost podem aparecer acima. Isso **não** é controle de execução de processos, bloqueio inviolável, nem alteração de políticas do Windows.
 
 A implementação exige validação manual no Windows 11 Home, especialmente com Alt+Tab, teclas Win, gerenciador de tarefas, múltiplos monitores, suspensão/retorno e encerramento do player.
+
+## Encerramento consciente e funcionalidades VLC
+
+Ao clicar **Encerrar**, pressionar **Esc** ou fechar a janela, o aplicativo apresenta a frase:
+
+> Eu escolho encerrar este vídeo antes do fim e reconheço que estou interrompendo conscientemente meu compromisso de concentração e estudo.
+
+O botão de confirmação só é habilitado após digitar **exatamente** o conteúdo, inclusive acentos e pontuação. O campo bloqueia colagem pelo menu, Ctrl+V e Shift+Insert; a frase pode ser digitada manualmente ou a janela cancelada. A saída antecipada é registrada como interrupção. Se o vídeo terminar normalmente enquanto o diálogo estiver aberto, o app fecha o diálogo e conclui a sessão. O Windows continua oferecendo mecanismos externos de recuperação, inclusive Ctrl+Alt+Del; o modo não é inviolável.
+
+O player agora possui controles básicos comparáveis ao VLC 3.x: linha do tempo com duração e posição reais (arrastar para buscar), pausa/retomar, voltar 10 segundos, velocidade variável, mute e volume 0–200%, seleção de faixas de áudio e legendas embutidas, abertura de legendas externas no modo não Intenso, captura de quadro em `Imagens\\FocusPlayer`, capítulos (Page Up/Down), tela cheia (F11 nos modos não intensos) e atalhos de teclado.
+
+**Restrição importante:** em modos de concentração, a barra de progresso só pode avançar até a posição máxima anteriormente assistida; saltar para capítulo seguinte também fica bloqueado. O modo Normal permite navegar livremente. Alguns vídeos não disponibilizam capítulos, legendas, duração definida ou capacidade de seek.
+
+## Biblioteca moderna de interface
+
+A UI ainda é Win32 com controles visuais nativos e biblioteca **uxtheme** para temas. A arquitetura aprovada para a próxima evolução visual é o **WinUI 3 / Fluent Design**. Seu plano de migração está em `docs/MIGRACAO-INTERFACE-WINUI3.md`. **O player atual ainda não foi convertido para WinUI 3**; isso exigirá extrair o núcleo libVLC e compilar um frontend em C# ou C++/WinRT com pipeline Windows.

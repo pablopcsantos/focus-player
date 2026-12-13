@@ -22,6 +22,20 @@ Os botoes -/+ fazem ajustes finos de 0,10x, com Shift de 0,25x.
 Atalho '=' restaura 1x. O programa lembra a velocidade selecionada.
 FocusPlayer.ico: icone personalizado que tambem esta embutido nos EXEs.
 
+SAIDA ANTECIPADA: clicar em ENCERRAR, pressionar Esc ou fechar a
+janela exige DIGITAR POR INTEIRO uma frase longa, sem colar texto.
+A frase e exibida na janela de confirmacao. Quando o video termina
+naturalmente, nenhuma frase e necessaria. Ctrl+Alt+Del continua
+disponivel para recuperacao do Windows.
+
+FUNCOES VLC: linha do tempo com posicao e duracao real, reproduzir,
+pausar, retroceder, volume 0-200%, mute, faixas de audio, legendas
+embutidas, legendas externas (*.srt/*.ass) no modo nao intenso,
+captura de imagem (F12) em Imagens/FocusPlayer, navegacao de
+capitulos (Page Up/Down) e tela cheia (F11) no modo normal.
+Durante foco, seek apenas permite voltar ou ir ate o ponto ja
+assistido. Avanco por capitulo tambem fica restrito no modo foco.
+
 NOVA INTERFACE: modos apresentados em cartões e durações rápidas
 de 15, 25, 45 e 60 minutos, com edição manual disponível.
 JOB OBJECT: o launcher limita processos filhos do player, mas programas
