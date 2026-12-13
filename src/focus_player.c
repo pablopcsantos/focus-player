@@ -10,6 +10,7 @@
 #include <dwmapi.h>
 #include <commctrl.h>
 #include <math.h>
+#include "focus_exit_confirmation.h"
 #define VLC_API(X) \
  X(const char*,get_version,(void)) \
  X(void*,new,(int,const char* const*)) \
@@ -139,6 +140,7 @@ static void record_session(const WCHAR *result){
     fclose(f);
 }
 static void finish(const WCHAR *msg){
+    focus_cancel_exit_dialog();
     record_session(msg);
     if(screen)KillTimer(screen,1);
     SetThreadExecutionState(ES_CONTINUOUS);
@@ -440,8 +442,10 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
             case ID_RATE:show_speed_menu();break;
             case ID_FASTER:change_speed(1);break;
             case ID_EXIT:
-                if(MessageBoxW(h,L"Encerrar esta sessão de concentração?",L"Focus Player",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
-                    finish(L"Sessão encerrada pelo usuário.");
+                if(focus_confirm_early_exit(h)&&mp){
+                    interruptions++;
+                    finish(L"Sessão encerrada antecipadamente após digitação da frase.");
+                }
                 break;
         }return 0;
     }
@@ -491,18 +495,22 @@ static LRESULT CALLBACK screen_proc(HWND h,UINT m,WPARAM w,LPARAM l){
         }
         return 0;
     }
-    /* Keep Esc as a recovery route; TOPMOST must never trap the user. */
-    if(m==WM_KEYDOWN&&mp){if(w==VK_ESCAPE){
-        if(MessageBoxW(h,L"Encerrar sessão de foco e liberar a tela?",
-                       L"Focus Player - saída de emergência",
-                       MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
-            finish(L"Sessão encerrada pelo usuário.");
-    }else key(w);return 0;}
+    /* All voluntary exit paths use the same deliberate typed confirmation.
+       Ctrl+Alt+Del and Windows recovery remain available outside this app. */
+    if(m==WM_KEYDOWN&&mp){
+        if(w==VK_ESCAPE){
+            if(focus_confirm_early_exit(h)&&mp){
+                interruptions++;
+                finish(L"Sessão encerrada antecipadamente após digitação da frase.");
+            }
+        }else key(w);
+        return 0;
+    }
     if(m==WM_CLOSE){
-        if(mp&&MessageBoxW(h,L"Encerrar sessão e liberar a tela?",
-                            L"Focus Player - saída de emergência",
-                            MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)
-            finish(L"Sessão encerrada pelo usuário.");
+        if(mp&&focus_confirm_early_exit(h)&&mp){
+            interruptions++;
+            finish(L"Sessão encerrada antecipadamente após digitação da frase.");
+        }
         return 0;
     }
     if(m==WM_PAINT){
