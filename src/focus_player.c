@@ -1127,6 +1127,18 @@ int WINAPI wWinMain(HINSTANCE i,HINSTANCE p,PWSTR cmd,int show){
         for(int k=0;k<3;k++)EnableWindow(mode_cards[k],FALSE);
         refresh_mode_cards();
     }
-    MSG m;while(GetMessageW(&m,NULL,0,0)>0){TranslateMessage(&m);DispatchMessageW(&m);}
+    MSG m;
+    while(GetMessageW(&m,NULL,0,0)>0){
+        /* Per-process keyboard routing works even when a child button or
+           slider has focus. It is not a global keyboard hook. */
+        if(mp&&screen&&m.message==WM_KEYDOWN &&
+           (m.hwnd==screen||IsChild(screen,m.hwnd)) &&
+           (m.wParam==VK_ESCAPE||m.wParam==VK_F11||m.wParam==VK_F12||
+            m.wParam==VK_PRIOR||m.wParam==VK_NEXT)){
+            SendMessageW(screen,WM_KEYDOWN,m.wParam,m.lParam);
+            continue;
+        }
+        TranslateMessage(&m);DispatchMessageW(&m);
+    }
     return 0;
 }

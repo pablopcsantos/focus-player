@@ -36,3 +36,7 @@ assert 'mode!=0&&delta>0' in s, 'Focused mode must not skip forward by chapter'
 assert 'if(!mp||focus_dedicated||mode==3)return;' in s, 'No file picker in focused session'
 assert 'CreateDirectoryW' in s and 'CSIDL_MYPICTURES' in s
 print("Exit phrase and LibVLC feature contract: PASS")
+
+# Keyboard shortcuts must work when a child control has focus, without global hooks.
+assert "IsChild(screen,m.hwnd)" in s
+assert "SendMessageW(screen,WM_KEYDOWN,m.wParam,m.lParam);" in s
