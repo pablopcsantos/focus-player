@@ -76,12 +76,13 @@ class StoreOfflinePackageTests(unittest.TestCase):
                 "libvlc.dll": b"MZ libvlc",
                 "libvlccore.dll": b"MZ libvlccore",
                 "plugins/codec/libcodec_plugin.dll": b"MZ fake plugin",
-                "COPYING.LIB": b"LGPL-2.1 dummy text for test",
-                "COPYING": b"GPL test license",
+                "COPYING.txt": b"GPL test license",
                 "vlc.exe": b"MZ VLC standalone GUI should not be bundled",
             }.items():
                 zip_file.writestr(prefix + rel, body)
         self.digest = hashlib.sha256(self.zip.read_bytes()).hexdigest()
+        self.lgpl = self.root / "COPYING.LIB"
+        self.lgpl.write_bytes(b"LGPL-2.1 license placeholder for unit test\n" * 1000)
 
     def tearDown(self):
         self.temp.cleanup()
@@ -99,13 +100,13 @@ class StoreOfflinePackageTests(unittest.TestCase):
         self.assertIn("libvlc.dll", contents)
         self.assertTrue((dest / "libvlccore.dll").is_file())
         self.assertTrue((dest / "plugins/codec/libcodec_plugin.dll").is_file())
-        self.assertTrue((dest / "COPYING.LIB").is_file())
+        self.assertTrue((dest / "COPYING.txt").is_file())
         self.assertFalse((dest / "vlc.exe").exists())
 
     def test_full_staging_and_verify_archive_structure(self):
         stage = self.root / "MSIX-staging"
         meta = prepare(self.exe_dir, self.zip, self.digest, stage,
-                       NAME, PUBLISHER, DISPLAY, VERSION)
+                       NAME, PUBLISHER, DISPLAY, VERSION, self.lgpl)
         self.assertEqual(meta["identity"], NAME)
         self.assertEqual(meta["vlc_sha256"], self.digest)
         self.assertTrue((stage / "AppxManifest.xml").is_file())
@@ -127,7 +128,7 @@ class StoreOfflinePackageTests(unittest.TestCase):
         stage = self.root / "failed"
         with self.assertRaises(ValueError):
             prepare(self.exe_dir, self.zip, "a" * 64, stage,
-                    NAME, PUBLISHER, DISPLAY, VERSION)
+                    NAME, PUBLISHER, DISPLAY, VERSION, self.lgpl)
         self.assertFalse(stage.exists())
 
 

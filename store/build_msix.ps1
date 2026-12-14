@@ -14,7 +14,9 @@ function Need([string]$key) {
 $identityName = Need "FOCUS_STORE_IDENTITY_NAME"
 $publisher = Need "FOCUS_STORE_PUBLISHER"
 $publisherDisplay = Need "FOCUS_STORE_PUBLISHER_DISPLAY"
-$vlcHash = Need "FOCUS_VLC_ZIP_SHA256"
+# Reproducible VideoLAN VLC 3.0.24 x64 ZIP SHA-256, cross-checked against
+# archived public mirrors. Never silently upgrade this runtime.
+$vlcHash = "fcf30850371ad10c9373cc4f0f4501e7dee49e3e9ae9f20c72fb2661a1ca6323"
 $version = [Environment]::GetEnvironmentVariable("FOCUS_STORE_VERSION")
 if ([string]::IsNullOrWhiteSpace($version)) { $version = "1.0.0.0" }
 $vlcUrl = "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip"
@@ -46,8 +48,19 @@ if ($actualHash -ne $vlcHash.ToLowerInvariant()) {
     throw "VLC ZIP SHA256 mismatch: refusing to package unverified runtime."
 }
 
+# VLC's binary ZIP contains COPYING.txt (GPL), whereas libVLC is LGPL-2.1.
+# Include a complete LGPL text from VideoLAN's source repository, verifying
+# the independent checksum published by Buildroot for VLC 3.0.24.
+$lgplUrl = "https://raw.githubusercontent.com/videolan/vlc-3.0/master/COPYING.LIB"
+$lgplFile = Join-Path (Get-Location).Path "dist\COPYING.LIB"
+Invoke-WebRequest -Uri $lgplUrl -OutFile $lgplFile
+$licenseHash = (Get-FileHash -Algorithm SHA256 $lgplFile).Hash.ToLowerInvariant()
+if ($licenseHash -ne "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551") {
+    throw "Unexpected VLC COPYING.LIB SHA256; refusing LGPL distribution."
+}
+
 Write-Host "Staging offline desktop MSIX..."
-python -m store.prepare_msix --exe-dir "dist/FocusPlayer" --vlc-zip "$archive" --vlc-sha256 "$vlcHash" --staging "$stage" --identity-name "$identityName" --publisher "$publisher" --publisher-display-name "$publisherDisplay" --version "$version"
+python -m store.prepare_msix --lgpl-license "$lgplFile" --exe-dir "dist/FocusPlayer" --vlc-zip "$archive" --vlc-sha256 "$vlcHash" --staging "$stage" --identity-name "$identityName" --publisher "$publisher" --publisher-display-name "$publisherDisplay" --version "$version"
 if ($LASTEXITCODE -ne 0) { throw "MSIX staging failed" }
 
 # The Windows SDK's MakeAppx.exe, not PyInstaller, is responsible for MSIX.

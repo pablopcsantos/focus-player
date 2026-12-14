@@ -75,7 +75,10 @@ def copy_vlc_runtime(vlc_archive: Path, destination: Path) -> list[str]:
             raise ValueError("VLC ZIP must contain exactly one libvlc.dll")
         prefix = matches[0][:-len("libvlc.dll")]
         root_files = {"libvlc.dll", "libvlccore.dll"}
-        legal_names = {"COPYING", "COPYING.LIB", "AUTHORS", "README", "THANKS"}
+        legal_names = {
+            "COPYING", "COPYING.LIB", "COPYING.TXT",
+            "AUTHORS", "AUTHORS.TXT", "README", "README.TXT", "THANKS", "THANKS.TXT"
+        }
         copied = []
         for info in members:
             filename = info.filename
@@ -105,8 +108,9 @@ def copy_vlc_runtime(vlc_archive: Path, destination: Path) -> list[str]:
             raise ValueError(f"Official VLC ZIP missing {name}")
     if not (destination / "plugins").is_dir() or not list((destination / "plugins").rglob("*.dll")):
         raise ValueError("libVLC plugin directory is absent or empty")
-    if not (destination / "COPYING.LIB").is_file():
-        raise ValueError("VLC distribution license COPYING.LIB was not bundled")
+    # The VLC 3.0.24 Windows ZIP carries COPYING.txt, but not COPYING.LIB.
+    # The LGPL-2.1 license is supplied separately from the VideoLAN source
+    # distribution with its own pinned SHA-256 during staging.
     return copied
 
 
@@ -166,7 +170,7 @@ def build_assets(directory: Path) -> None:
 
 def prepare(exe_dir: Path, vlc_zip: Path, expected_sha256: str,
             staging: Path, name: str, publisher: str, publisher_display: str,
-            version: str) -> dict:
+            version: str, lgpl_file: Path | None = None) -> dict:
     validate_identity(name, publisher, publisher_display, version)
     if not exe_dir.is_dir() or not (exe_dir / "FocusPlayer.exe").is_file():
         raise ValueError("Build PyInstaller --onedir with FocusPlayer.exe first")
@@ -177,6 +181,13 @@ def prepare(exe_dir: Path, vlc_zip: Path, expected_sha256: str,
         shutil.rmtree(staging)
     shutil.copytree(exe_dir, staging)
     copied = copy_vlc_runtime(vlc_zip, staging / "VLC")
+    destination_license = staging / "VLC" / "COPYING.LIB"
+    if lgpl_file is not None:
+        if not lgpl_file.is_file():
+            raise FileNotFoundError("LGPL 2.1 license file not found")
+        shutil.copy2(lgpl_file, destination_license)
+    if not destination_license.is_file() or destination_license.stat().st_size < 20000:
+        raise ValueError("Complete libVLC LGPL-2.1 COPYING.LIB license is mandatory")
     build_assets(staging / "Assets")
     (staging / "AppxManifest.xml").write_bytes(
         make_manifest(name, publisher, publisher_display, version)
@@ -202,6 +213,7 @@ def main() -> None:
     ap.add_argument("--exe-dir", required=True, type=Path)
     ap.add_argument("--vlc-zip", required=True, type=Path)
     ap.add_argument("--vlc-sha256", required=True)
+    ap.add_argument("--lgpl-license", type=Path, required=True)
     ap.add_argument("--staging", default="dist/MSIX-staging", type=Path)
     ap.add_argument("--identity-name", required=True)
     ap.add_argument("--publisher", required=True)
@@ -210,7 +222,7 @@ def main() -> None:
     args = ap.parse_args()
     summary = prepare(args.exe_dir, args.vlc_zip, args.vlc_sha256,
                       args.staging, args.identity_name, args.publisher,
-                      args.publisher_display_name, args.version)
+                      args.publisher_display_name, args.version, args.lgpl_license)
     for key, value in summary.items():
         print(f"{key}={value}")
 
