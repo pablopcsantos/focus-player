@@ -9,6 +9,25 @@ Dois arquivos com objetivos diferentes:
 - **Para enviar ao Partner Center:** `store-msix` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64.msix`, **sem assinatura**. Não executar nem tentar corrigir com instalação de certificados.
 - **Para testar em seu Windows antes da publicação:** `store-msix-local-test` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64_LOCAL-TEST.msix`, **assinado com certificado temporário de desenvolvimento**. Esse job entrega também **somente a parte pública** `FocusPlayer-LOCAL-TEST-PUBLIC.cer` e instruções `LEIA-ME-TESTE-LOCAL.txt`. Ele não distribui o arquivo secreto PFX ou a chave privada.
 
+### Alternativa quando os minutos de CI/CD do GitLab se esgotam
+
+Se `store-msix-local-test` aparecer como `ci_quota_exceeded`, o build **não foi executado**. É possível assinar o **MSIX sem assinatura já produzido** no seu próprio Windows, sem recriar o player inteiro:
+
+1. Baixe o arquivo MSIX do job `store-msix` que já tenha sido aprovado. No repositório, baixe também `store/sign_local_test.ps1` e `store/prepare_local_test_from_unsigned.ps1`. Coloque os três arquivos **na mesma pasta**, após conferir que vieram do projeto.
+2. Instale as ferramentas de assinatura `SignTool` do **Windows SDK x64** no seu Windows, caso não estejam presentes. A Microsoft documenta a instalação via `winget install --id Microsoft.WindowsSDK.10.0.22621 --accept-source-agreements --accept-package-agreements`.
+3. Abra **Windows PowerShell** na pasta onde estão os scripts e o MSIX original e execute o script, usando o caminho real do arquivo:
+
+   ```powershell
+   .\prepare_local_test_from_unsigned.ps1 -UnsignedMsixPath ".\pablopcdsantos.FocusPlayer_1.0.0.0_x64.msix"
+   ```
+
+4. O script recusa pacotes já assinados ou de outra identidade e **não modifica o MSIX original**. Gera `*_LOCAL-TEST.msix` e **somente o certificado público** `FocusPlayer-LOCAL-TEST-PUBLIC.cer`. A chave privada PFX temporária é apagada. **Não há instalação automática de certificados**.
+5. Para instalar o novo arquivo assinado apenas no seu próprio computador, siga as instruções abaixo de importar o `.cer` em **Cert:\LocalMachine\TrustedPeople**. Remova o certificado quando encerrar os testes.
+
+A política de execução do PowerShell pode bloquear scripts baixados da internet: revise a origem e o conteúdo e utilize os controles usuais do Windows para permitir **somente os scripts que reconhece**, sem desativar a verificação de assinaturas MSIX. Caso o Windows SDK ou o PowerShell não estejam disponíveis, prefira enviar o MSIX original ao Partner Center em vez de contornar a segurança.
+
+O GitLab documenta a cota de minutos de execução em https://docs.gitlab.com/ci/pipelines/compute_minutes/. Para reativar a geração automatizada, recarregue os minutos da conta/namespace, utilize seu próprio runner Windows ou aguarde a renovação da cota.
+
 ### Instalação de teste no Windows 11 Home
 
 1. Faça download dos artefatos do job **store-msix-local-test** (somente após o job mostrar **success**). Extraia-os e confirme que o MSIX e o certificado `.cer` vieram do mesmo job.
