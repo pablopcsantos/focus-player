@@ -14,6 +14,15 @@ function Need([string]$key) {
 $identityName = Need "FOCUS_STORE_IDENTITY_NAME"
 $publisher = Need "FOCUS_STORE_PUBLISHER"
 $publisherDisplay = Need "FOCUS_STORE_PUBLISHER_DISPLAY"
+$smokeOnly = $env:FOCUS_STORE_SMOKE_ONLY -eq "1"
+if ($smokeOnly) {
+    if (-not $identityName.StartsWith("UnitTests.")) {
+        throw "Smoke build must use UnitTests.* identity, never a real Partner Center identity."
+    }
+    Write-Warning "SMOKE BUILD ONLY: synthetic identity; NOT valid for Microsoft Store submission."
+} elseif ($identityName.StartsWith("UnitTests.") -or $identityName.StartsWith("LocalTests.")) {
+    throw "Synthetic identity is not allowed for a real Store candidate."
+}
 # Reproducible VideoLAN VLC 3.0.24 x64 ZIP SHA-256, cross-checked against
 # archived public mirrors. Never silently upgrade this runtime.
 $vlcHash = "fcf30850371ad10c9373cc4f0f4501e7dee49e3e9ae9f20c72fb2661a1ca6323"
@@ -71,7 +80,8 @@ $makeAppx = Get-ChildItem -Path $sdk -Recurse -Filter "makeappx.exe" -File -Erro
 if (-not $makeAppx) {
     throw "Windows SDK makeappx.exe not found. Install Windows SDK x64 packaging tools."
 }
-$dest = Join-Path $storeOutput ("{0}_{1}_x64.msix" -f $identityName, $version)
+$suffix = if ($smokeOnly) { "_TEST-ONLY" } else { "" }
+$dest = Join-Path $storeOutput ("{0}_{1}_x64{2}.msix" -f $identityName, $version, $suffix)
 Write-Host "Packing MSIX with $($makeAppx.FullName)"
 & $makeAppx.FullName pack /d "$stage" /p "$dest" /o
 if ($LASTEXITCODE -ne 0) { throw "MakeAppx semantic packaging validation failed" }

@@ -54,3 +54,7 @@ A compilação falha de propósito caso faltem identidade, SDK, runtime VLC vali
 - https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool
 - https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images
 - https://docs.videolan.me/vlc-user/desktop/3.0/en/support/faq/legalconcerns.html
+
+### Teste técnico com identidade sintética (não publicar)
+
+Para verificar os scripts MSIX e o SDK sem o cadastro real, é possível executar `store-msix` com variáveis temporárias `FOCUS_STORE_SMOKE_ONLY=1`, `FOCUS_STORE_IDENTITY_NAME=UnitTests.FocusPlayer`, `FOCUS_STORE_PUBLISHER=CN=Automated Unit Tests`, `FOCUS_STORE_PUBLISHER_DISPLAY=Test Build`. O artefato terá o sufixo `_TEST-ONLY.msix` e **jamais pode ser enviado à Store**. A publicação real exige os identificadores do Focus Player copiados do Partner Center e o teste do pacote assinado.
