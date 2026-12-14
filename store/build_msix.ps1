@@ -15,6 +15,13 @@ function Need([string]$key) {
 # from Partner Center. It is versioned in store/identity.json to avoid relying
 # on user-provided CI variables and accidentally reusing another product ID.
 $smokeOnly = $env:FOCUS_STORE_SMOKE_ONLY -eq "1"
+$localTest = $env:FOCUS_STORE_LOCAL_TEST_ONLY -eq "1"
+if ($smokeOnly -and $localTest) {
+    throw "Smoke-only and signed local-test modes are mutually exclusive."
+}
+if ($localTest) {
+    Write-Warning "LOCAL TEST ONLY: the artifact must NOT be uploaded to Microsoft Store."
+}
 if ($smokeOnly) {
     $identityName = Need "FOCUS_STORE_IDENTITY_NAME"
     $publisher = Need "FOCUS_STORE_PUBLISHER"
@@ -114,14 +121,58 @@ $makeAppx = Get-ChildItem -Path $sdk -Recurse -Filter "makeappx.exe" -File -Erro
 if (-not $makeAppx) {
     throw "Windows SDK makeappx.exe not found. Install Windows SDK x64 packaging tools."
 }
-$suffix = if ($smokeOnly) { "_TEST-ONLY" } else { "" }
+$suffix = if ($smokeOnly) { "_TEST-ONLY" } elseif ($localTest) { "_LOCAL-TEST" } else { "" }
 $dest = Join-Path $storeOutput ("{0}_{1}_x64{2}.msix" -f $identityName, $version, $suffix)
 Write-Host "Packing MSIX with $($makeAppx.FullName)"
 & $makeAppx.FullName pack /d "$stage" /p "$dest" /o
 if ($LASTEXITCODE -ne 0) { throw "MakeAppx semantic packaging validation failed" }
 python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version"
 if ($LASTEXITCODE -ne 0) { throw "MSIX validation failed" }
+
+if ($localTest) {
+    $publicCert = Join-Path $storeOutput "FocusPlayer-LOCAL-TEST-PUBLIC.cer"
+    & "$PSScriptRoot\sign_local_test.ps1" -PackagePath "$dest" -Publisher "$publisher" -PublicCertificatePath "$publicCert"
+    if (-not (Test-Path -LiteralPath $publicCert)) { throw "Missing PUBLIC test certificate." }
+    # Validate signed output too, preserving the version/identity in Partner Center.
+    python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version"
+    if ($LASTEXITCODE -ne 0) { throw "Signed MSIX validation failed" }
+    @'
+FOCUS PLAYER — MSIX LOCAL TEST ONLY
+
+This package is signed with a TEMPORARY self-signed developer certificate.
+DO NOT upload this signed MSIX to Partner Center and DO NOT distribute it
+to the public. Production Store submissions use the unsigned MSIX artifact.
+
+Only on a computer you control, after confirming the files came from the
+Focus Player GitLab pipeline:
+
+1. Open Windows PowerShell as Administrator.
+2. Navigate to the folder where the artifacts were extracted.
+3. Import ONLY the PUBLIC .cer into TrustedPeople, NOT TrustedRoot:
+   Import-Certificate -FilePath ".\FocusPlayer-LOCAL-TEST-PUBLIC.cer" -CertStoreLocation "Cert:\LocalMachine\TrustedPeople"
+4. Close the elevated PowerShell.
+5. Double-click the *_LOCAL-TEST.msix package and install it.
+
+If the installation is still blocked, do not disable Windows signature
+verification. Inspect the certificate and AppX deployment event logs.
+
+AFTER TESTING:
+  Open certlm.msc > Trusted People > Certificates and remove ONLY the
+  certificate with the thumbprint in the certificate file, and uninstall
+  Focus Player from Windows Settings > Apps > Installed apps.
+
+The certificate expires after 30 days. A new test build may require trusting
+a different public certificate. NEVER import the private PFX key.
+'@ | Set-Content -LiteralPath (Join-Path $storeOutput "LEIA-ME-TESTE-LOCAL.txt") -Encoding UTF8
+}
+
 $hash = (Get-FileHash -Algorithm SHA256 $dest).Hash.ToLowerInvariant()
 "$hash  $([IO.Path]::GetFileName($dest))" | Set-Content -Encoding ASCII (Join-Path $storeOutput "SHA256SUMS.txt")
-Write-Host "Unsigned Store MSIX candidate: $dest"
-Write-Host "Do NOT sideload unsigned MSIX. Microsoft Store will sign upon successful certification."
+if ($localTest) {
+    Write-Host "SIGNED LOCAL TEST MSIX: $dest"
+    Write-Host "PUBLIC TEST CERTIFICATE: $publicCert"
+    Write-Host "Read LEIA-ME-TESTE-LOCAL.txt before importing the certificate."
+} else {
+    Write-Host "Unsigned Store MSIX candidate: $dest"
+    Write-Host "Do NOT sideload unsigned MSIX. Microsoft Store will sign upon successful certification."
+}
