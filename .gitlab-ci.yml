@@ -78,6 +78,35 @@ store-msix:
       - dist/Store/SHA256SUMS.txt
     expire_in: 90 days
 
+# Signed MSIX for testing on a personally controlled Windows computer.
+# Certificate subject equals the REAL product identity but trust is local only.
+# The temporary PFX/private key is deleted; publish only the PUBLIC .cer.
+# DO NOT submit this signed local-test artifact to Microsoft Store.
+store-msix-local-test:
+  stage: package
+  tags:
+    - saas-windows-medium-amd64
+  variables:
+    FOCUS_STORE_LOCAL_TEST_ONLY: "1"
+  needs:
+    - job: modern-static
+    - job: modern-gui-smoke
+    - job: store-preflight
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  allow_failure: true
+  script:
+    - .\\store\\build_msix.ps1
+  artifacts:
+    when: on_success
+    paths:
+      - dist/Store/*_LOCAL-TEST.msix
+      - dist/Store/FocusPlayer-LOCAL-TEST-PUBLIC.cer
+      - dist/Store/LEIA-ME-TESTE-LOCAL.txt
+      - dist/Store/SHA256SUMS.txt
+    expire_in: 14 days
+
 # Manual technical smoke: a visibly invalid fake identity, NEVER for submission.
 # Ensures MakeAppx and the bundled VideoLAN runtime work on a Windows runner.
 store-msix-smoke:
