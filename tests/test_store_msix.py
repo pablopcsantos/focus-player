@@ -1,5 +1,6 @@
 """Preflight MSIX correctness without Windows SDK or real publisher identity."""
 import hashlib
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -21,6 +22,25 @@ VERSION = "1.0.0.0"
 
 
 class StoreManifestTests(unittest.TestCase):
+    def test_reserved_partner_center_identity_is_exact(self):
+        identity = json.loads(Path("store/identity.json").read_text(encoding="utf-8"))
+        self.assertEqual(identity["package_identity_name"], "pablopcdsantos.FocusPlayer")
+        self.assertEqual(identity["package_identity_publisher"], "CN=A3E973B8-1411-4314-B754-F3DADD99C070")
+        self.assertEqual(identity["publisher_display_name"], "pablopcdsantos")
+        self.assertEqual(identity["package_family_name"], "pablopcdsantos.FocusPlayer_hs8prrfh4q9y2")
+        self.assertEqual(identity["package_sid"], "S-1-15-2-2773707184-3770864893-1275656492-4243042960-2144263872-2037831866-281401886")
+        self.assertEqual(identity["default_version"], "1.0.0.0")
+        manifest = ET.fromstring(make_manifest(
+            identity["package_identity_name"],
+            identity["package_identity_publisher"],
+            identity["publisher_display_name"],
+            identity["default_version"],
+        ))
+        expected = manifest.find("{" + FOUNDATION + "}Identity")
+        self.assertEqual(expected.get("Name"), identity["package_identity_name"])
+        self.assertEqual(expected.get("Publisher"), identity["package_identity_publisher"])
+        self.assertEqual(expected.get("Version"), identity["default_version"])
+
     def test_rejects_placeholders_and_versions(self):
         for name, publisher, version in (
             ("", PUBLISHER, VERSION),
