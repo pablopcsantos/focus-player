@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -40,15 +41,27 @@ class VLCBackend(QObject):
         if self.player is not None:
             return
         try:
-            # python-vlc can load libVLC during import on Windows; set its
-            # DLL search directory *before* importing the binding.
-            if os.name == "nt" and hasattr(os, "add_dll_directory"):
-                for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
-                    if not base:
-                        continue
-                    directory = Path(base) / "VideoLAN" / "VLC"
-                    if directory.is_dir():
-                        self._dll_handles.append(os.add_dll_directory(str(directory)))
+            # Store package: use a *bundled* libVLC, never a network installer.
+            # In PyInstaller onedir it is next to FocusPlayer.exe under VLC/.
+            # In development use the local VideoLAN installation as fallback.
+            directories = [Path(sys.executable).resolve().parent / "VLC"]
+            if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+                directories.append(Path(sys._MEIPASS) / "VLC")
+            for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+                if base:
+                    directories.append(Path(base) / "VideoLAN" / "VLC")
+            runtime = next((d for d in directories
+                            if (d / "libvlc.dll").is_file() and
+                               (d / "libvlccore.dll").is_file()), None)
+            if runtime is not None:
+                if os.name == "nt" and hasattr(os, "add_dll_directory"):
+                    self._dll_handles.append(os.add_dll_directory(str(runtime)))
+                # python-vlc needs this before import: ctypes loads libvlc.
+                os.environ["PYTHON_VLC_LIB_PATH"] = str(runtime / "libvlc.dll")
+                os.environ["PYTHON_VLC_MODULE_PATH"] = str(runtime)
+                plugins = runtime / "plugins"
+                if plugins.is_dir():
+                    os.environ["VLC_PLUGIN_PATH"] = str(plugins)
             import vlc
             self._vlc = vlc
             self.instance = vlc.Instance("--no-video-title-show", "--quiet")
