@@ -49,6 +49,9 @@ $public = Join-Path $folder "FocusPlayer-LOCAL-TEST-PUBLIC.cer"
 if (Test-Path -LiteralPath $output) {
     throw "A local-test MSIX already exists at $output. Remove it manually before retrying."
 }
+if (Test-Path -LiteralPath $public) {
+    throw "An earlier LOCAL-TEST certificate already exists. Move it to a backup folder before signing another test package."
+}
 Copy-Item -LiteralPath $source -Destination $output
 try {
     & "$PSScriptRoot\sign_local_test.ps1" -PackagePath $output -Publisher $publisher -PublicCertificatePath $public
