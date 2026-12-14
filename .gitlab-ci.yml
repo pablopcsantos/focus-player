@@ -78,6 +78,35 @@ store-msix:
       - dist/Store/SHA256SUMS.txt
     expire_in: 90 days
 
+# Manual technical smoke: a visibly invalid fake identity, NEVER for submission.
+# Ensures MakeAppx and the bundled VideoLAN runtime work on a Windows runner.
+store-msix-smoke:
+  stage: package
+  tags:
+    - saas-windows-medium-amd64
+  variables:
+    FOCUS_STORE_SMOKE_ONLY: "1"
+    FOCUS_STORE_IDENTITY_NAME: "UnitTests.FocusPlayer"
+    FOCUS_STORE_PUBLISHER: "CN=Automated Unit Tests"
+    FOCUS_STORE_PUBLISHER_DISPLAY: "Test Build"
+    FOCUS_STORE_VERSION: "1.0.0.0"
+  needs:
+    - job: modern-static
+    - job: modern-gui-smoke
+    - job: store-preflight
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  allow_failure: true
+  script:
+    - .\\store\\build_msix.ps1
+  artifacts:
+    when: on_success
+    paths:
+      - dist/Store/*TEST-ONLY.msix
+      - dist/Store/SHA256SUMS.txt
+    expire_in: 7 days
+
 # EXE opcional: PyInstaller no próprio Windows, sem Python necessário no computador final.
 # A libVLC ainda depende da instalação do VLC 3.x x64.
 modern-windows-exe:
