@@ -61,7 +61,6 @@ class StoreManifestTests(unittest.TestCase):
         self.assertIn("dist/Store/FocusPlayer-LOCAL-TEST-PUBLIC.cer", ci)
         self.assertNotIn("dist/Store/*.pfx", ci)
         self.assertIn("TrustedPeople", build)
-        self.assertIn("DON'T_DISABLE_SECURITY", "DON'T_DISABLE_SECURITY")
 
     def test_rejects_placeholders_and_versions(self):
         for name, publisher, version in (
