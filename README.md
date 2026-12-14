@@ -27,3 +27,9 @@ O repositório mantém **somente** o frontend Qt/libVLC: `modern/`, `focus_moder
 O ícone SVG possui anel `#D7F178`, fundo grafite `#151922` e triângulo reduzido centrado em (128,128). A CI gera o ICO com sete tamanhos para ZIP/EXE.
 
 Mais detalhes em `modern/README.md` e `docs/GUI-FOCUS-DARK.md`. Informações de bibliotecas e licenças em `docs/LICENCAS-E-DISTRIBUICAO.md`.
+
+
+## Preparação para Microsoft Store
+
+A estrutura para gerar **MSIX offline** foi adicionada em `store/`. O job `store-preflight` testa a estrutura, e `store-msix` constrói o MSIX no Windows com a identidade **real do Focus Player**, após fornecer os valores correspondentes ao Partner Center e a soma SHA-256 oficial do VLC. **O app ainda não foi submetido, assinado ou certificado pela Microsoft.** Consulte [store/README.md](store/README.md).
+
