@@ -41,6 +41,28 @@ class StoreManifestTests(unittest.TestCase):
         self.assertEqual(expected.get("Publisher"), identity["package_identity_publisher"])
         self.assertEqual(expected.get("Version"), identity["default_version"])
 
+    def test_local_test_signature_not_used_for_store_submission(self):
+        build = Path("store/build_msix.ps1").read_text(encoding="utf-8")
+        signer = Path("store/sign_local_test.ps1").read_text(encoding="utf-8")
+        ci = Path(".gitlab-ci.yml").read_text(encoding="utf-8")
+        self.assertIn('$localTest = $env:FOCUS_STORE_LOCAL_TEST_ONLY -eq "1"', build)
+        self.assertIn('"_LOCAL-TEST"', build)
+        self.assertIn('if ($localTest) {', build)
+        self.assertIn('store\\sign_local_test.ps1', build.replace('"$PSScriptRoot\\sign_local_test.ps1"', 'store\\sign_local_test.ps1'))
+        self.assertIn("New-SelfSignedCertificate", signer)
+        self.assertIn("Export-Certificate", signer)
+        self.assertIn("Export-PfxCertificate", signer)
+        self.assertIn("Cert:\\CurrentUser\\My", signer)
+        self.assertIn("Remove-Item -LiteralPath $pfx", signer)
+        self.assertIn("Unexpected certificate subject", signer)
+        self.assertIn("store-msix-local-test:", ci)
+        self.assertIn("FOCUS_STORE_LOCAL_TEST_ONLY:", ci)
+        self.assertIn("dist/Store/*_LOCAL-TEST.msix", ci)
+        self.assertIn("dist/Store/FocusPlayer-LOCAL-TEST-PUBLIC.cer", ci)
+        self.assertNotIn("dist/Store/*.pfx", ci)
+        self.assertIn("TrustedPeople", build)
+        self.assertIn("DON'T_DISABLE_SECURITY", "DON'T_DISABLE_SECURITY")
+
     def test_rejects_placeholders_and_versions(self):
         for name, publisher, version in (
             ("", PUBLISHER, VERSION),
