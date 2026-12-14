@@ -9,7 +9,7 @@ A versão PySide6/Qt com libVLC é **viável tecnicamente** como aplicativo Wind
 ## Etapas já automatizadas
 
 1. Gerar um executável Windows **PyInstaller onedir** (não um bootloader onefile temporário).
-2. Baixar em tempo de **compilação** o ZIP oficial **VideoLAN VLC 3.0.24 x64**, ou receber o mesmo arquivo localmente, e conferir SHA-256 definido pelo publicador. O hash **não é inventado**. O processo interrompe se o hash não conferir.
+2. Baixar em tempo de **compilação** o ZIP oficial **VideoLAN VLC 3.0.24 x64**, ou receber o mesmo arquivo localmente, e conferir SHA-256 pré-fixado no script (`fcf30850371ad10c9373cc4f0f4501e7dee49e3e9ae9f20c72fb2661a1ca6323`). O processo interrompe se o hash não conferir. A versão ZIP Windows inclui `COPYING.txt`, mas não `COPYING.LIB`; o build também inclui o texto LGPL 2.1 da árvore de fontes VideoLAN, validando sua soma SHA-256 separadamente.
 3. Incluir, no MSIX, `libvlc.dll`, `libvlccore.dll`, plugins, dependências e arquivos de licença. Não incluir o executável independente `vlc.exe`. A instalação do usuário final não faz downloads nem requer VLC separado.
 4. Gerar ícones de pacote e três idiomas de recursos: `pt-BR`, `es-ES`, `en-US`.
 5. Criar o manifesto clássico x64 `Windows.FullTrustApplication`, apenas `runFullTrust`, com versão `A.B.C.0`, mínimos Windows 10 build 19041 ou Windows 11.
@@ -25,8 +25,7 @@ A implementação está em `store/prepare_msix.py`, `store/build_msix.ps1`, `sto
    - `Package/Identity/Publisher` → `FOCUS_STORE_PUBLISHER`;
    - `PublisherDisplayName` → `FOCUS_STORE_PUBLISHER_DISPLAY`.
 3. Definir `FOCUS_STORE_VERSION=1.0.0.0` na primeira publicação (ou a versão posterior, sempre maior e com último campo `0`).
-4. Obter na fonte oficial da VideoLAN a soma SHA-256 de `vlc-3.0.24-win64.zip` e registrar `FOCUS_VLC_ZIP_SHA256` com os **64 caracteres hexadecimais**. Não introduzir hash falso. Arquivo oficial: `https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip`. O build utiliza sempre essa versão exata até uma mudança deliberada e revisão de vulnerabilidades.
-5. Em GitLab → Settings → CI/CD → Variables, adicionar as cinco variáveis. `Name`, `Publisher` e `PublisherDisplayName` não são senhas; não é preciso armazenar certificado privado ou credenciais do Partner Center. O ZIP pode ser fornecido a um runner Windows via `FOCUS_VLC_ARCHIVE_PATH`, se disponível.
+4. Em GitLab → Settings → CI/CD → Variables, adicionar as **três variáveis de identidade** (e opcionalmente `FOCUS_STORE_VERSION`). `Name`, `Publisher` e `PublisherDisplayName` não são senhas; não é preciso armazenar certificado privado ou credenciais do Partner Center. O ZIP VideoLAN x64 e seu hash oficial já estão fixados no script. O ZIP pode ser fornecido a um runner Windows via `FOCUS_VLC_ARCHIVE_PATH`, se disponível.
 
 **Não foi fornecida uma identidade do Focus Player para o Partner Center.** Os únicos identificadores de loja anteriormente mencionados são de outros aplicativos e não devem ser usados aqui.
 
@@ -34,7 +33,7 @@ A implementação está em `store/prepare_msix.py`, `store/build_msix.ps1`, `sto
 
 Acesse a última pipeline `main` com testes aprovados e inicie manualmente **store-msix**. Se todas as variáveis e o Windows SDK estiverem disponíveis, será criado `dist/Store/<Name>_<Version>_x64.msix`, ainda sem assinatura, **para upload ao Partner Center**; a Store assina após aprovar o pacote.
 
-A compilação falha de propósito caso faltem identidade, SDK, runtime VLC validado ou recursos. O MSIX **não é um arquivo instalável diretamente com duplo clique enquanto estiver sem assinatura**. Para testes locais fora da Store, use um pacote de teste assinado com certificado confiável, sem confundi-lo com a identidade final.
+A compilação falha de propósito caso faltem identidade, SDK, runtime VLC validado, licença LGPL ou recursos. O MSIX **não é um arquivo instalável diretamente com duplo clique enquanto estiver sem assinatura**. Para testes locais fora da Store, use um pacote de teste assinado com certificado confiável, sem confundi-lo com a identidade final.
 
 ## Testes e revisão pré-publicação obrigatórios
 

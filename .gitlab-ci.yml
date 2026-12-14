@@ -55,8 +55,8 @@ store-preflight:
 # Produces an unsigned MSIX for Partner Center, with bundled libVLC (offline).
 # Manual until the correct Partner Center identity and VLC checksum are configured.
 # Variables: FOCUS_STORE_IDENTITY_NAME, FOCUS_STORE_PUBLISHER,
-# FOCUS_STORE_PUBLISHER_DISPLAY, FOCUS_STORE_VERSION (optional, A.B.C.0),
-# FOCUS_VLC_ZIP_SHA256 (pinned official VideoLAN 3.0.24 x64 ZIP checksum).
+# FOCUS_STORE_PUBLISHER_DISPLAY, FOCUS_STORE_VERSION (optional, A.B.C.0).
+# VLC 3.0.24 ZIP SHA256 pinned inside store/build_msix.ps1.
 store-msix:
   stage: package
   tags:
