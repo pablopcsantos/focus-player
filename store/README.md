@@ -1,5 +1,19 @@
 # Publicar Focus Player na Microsoft Store — MSIX
 
+## Identidade oficial recebida do Partner Center
+
+O aplicativo **Focus Player** já possui nome reservado e identidade vinculada a este repositório no arquivo `store/identity.json`. Os valores públicos usados no manifesto são:
+
+- **Package/Identity/Name:** `pablopcdsantos.FocusPlayer`
+- **Package/Identity/Publisher:** `CN=A3E973B8-1411-4314-B754-F3DADD99C070`
+- **PublisherDisplayName:** `pablopcdsantos`
+- **Package Family Name (informativo):** `pablopcdsantos.FocusPlayer_hs8prrfh4q9y2`
+- **Package SID (informativo):** consta em `store/identity.json`; não deve entrar no manifesto.
+- **Primeira versão:** `1.0.0.0`.
+
+Para gerar o MSIX de produção, o job `store-msix` utiliza estes valores versionados automaticamente, **sem exigir variáveis GitLab da identidade**. Se alguma variável antiga com nome `FOCUS_STORE_...` estiver configurada e entrar em conflito, o build falha deliberadamente.
+
+
 ## Decisão
 
 A versão PySide6/Qt com libVLC é **viável tecnicamente** como aplicativo Windows Desktop clássico empacotado em **MSIX**. O upload final exige validação real em Windows, conformidade de licenças, identidade reservada e aprovação da Microsoft. Os testes atuais simulam a interface e **não** validam codecs, vídeos reais ou certificação. Esta implementação **não anuncia que o app já foi aprovado**.
@@ -17,21 +31,21 @@ A versão PySide6/Qt com libVLC é **viável tecnicamente** como aplicativo Wind
 
 A implementação está em `store/prepare_msix.py`, `store/build_msix.ps1`, `store/verify_msix.py` e no job **store-msix**. O job automático **store-preflight** testa manifesto, hashes e organização do pacote com amostras locais. O job **store-msix** é manual e deliberadamente não executa sem a identidade correta.
 
-## Dados indispensáveis do Partner Center
+## Conferência dos dados oficiais no Partner Center
 
-1. Reservar **Focus Player** (ou o nome disponível escolhido) em **Partner Center → Apps and games → New product → MSIX or PWA app**. Não reutilizar a identidade do StartupMessage/Floatly.
-2. Abrir **Product identity** do Focus Player e copiar literalmente:
+1. O nome **Focus Player** já foi reservado e a identidade foi fornecida pelo proprietário. Revise a página **Product identity** no Partner Center em caso de mudanças.
+2. Confira os três campos públicos armazenados no repositório:
    - `Package/Identity/Name` → variável CI `FOCUS_STORE_IDENTITY_NAME`;
    - `Package/Identity/Publisher` → `FOCUS_STORE_PUBLISHER`;
    - `PublisherDisplayName` → `FOCUS_STORE_PUBLISHER_DISPLAY`.
-3. Definir `FOCUS_STORE_VERSION=1.0.0.0` na primeira publicação (ou a versão posterior, sempre maior e com último campo `0`).
-4. Em GitLab → Settings → CI/CD → Variables, adicionar as **três variáveis de identidade** (e opcionalmente `FOCUS_STORE_VERSION`). `Name`, `Publisher` e `PublisherDisplayName` não são senhas; não é preciso armazenar certificado privado ou credenciais do Partner Center. O ZIP VideoLAN x64 e seu hash oficial já estão fixados no script. O ZIP pode ser fornecido a um runner Windows via `FOCUS_VLC_ARCHIVE_PATH`, se disponível.
+3. A primeira versão é `1.0.0.0`. Para publicar atualizações, aumente o número da versão em `store/identity.json` ou defina `FOCUS_STORE_VERSION` (sempre com último campo `0`).
+4. **Não é necessário criar variáveis de identidade no GitLab**: os valores já estão registrados em `store/identity.json`. Não é preciso armazenar certificado privado ou credenciais do Partner Center. O ZIP VideoLAN x64 e seu checksum estão fixados no script; opcionalmente forneça o arquivo no runner Windows usando `FOCUS_VLC_ARCHIVE_PATH`.
 
-**Não foi fornecida uma identidade do Focus Player para o Partner Center.** Os únicos identificadores de loja anteriormente mencionados são de outros aplicativos e não devem ser usados aqui.
+**Identidade do Focus Player recebida e configurada.** Não reutilizar identidades de outros aplicativos.
 
 ## Job Microsoft Store MSIX
 
-Acesse a última pipeline `main` com testes aprovados e inicie manualmente **store-msix**. Se todas as variáveis e o Windows SDK estiverem disponíveis, será criado `dist/Store/<Name>_<Version>_x64.msix`, ainda sem assinatura, **para upload ao Partner Center**; a Store assina após aprovar o pacote.
+Acesse a última pipeline `main` com testes aprovados e inicie manualmente **store-msix**. Com a identidade versionada e o Windows SDK disponíveis, será criado `dist/Store/<Name>_<Version>_x64.msix`, ainda sem assinatura, **para upload ao Partner Center**; a Store assina após aprovar o pacote.
 
 A compilação falha de propósito caso faltem identidade, SDK, runtime VLC validado, licença LGPL ou recursos. O MSIX **não é um arquivo instalável diretamente com duplo clique enquanto estiver sem assinatura**. Para testes locais fora da Store, use um pacote de teste assinado com certificado confiável, sem confundi-lo com a identidade final.
 

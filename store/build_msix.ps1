@@ -11,23 +11,48 @@ function Need([string]$key) {
     return $value.Trim()
 }
 
-$identityName = Need "FOCUS_STORE_IDENTITY_NAME"
-$publisher = Need "FOCUS_STORE_PUBLISHER"
-$publisherDisplay = Need "FOCUS_STORE_PUBLISHER_DISPLAY"
+# Production package identity is public metadata supplied by the app owner
+# from Partner Center. It is versioned in store/identity.json to avoid relying
+# on user-provided CI variables and accidentally reusing another product ID.
 $smokeOnly = $env:FOCUS_STORE_SMOKE_ONLY -eq "1"
 if ($smokeOnly) {
+    $identityName = Need "FOCUS_STORE_IDENTITY_NAME"
+    $publisher = Need "FOCUS_STORE_PUBLISHER"
+    $publisherDisplay = Need "FOCUS_STORE_PUBLISHER_DISPLAY"
     if (-not $identityName.StartsWith("UnitTests.")) {
         throw "Smoke build must use UnitTests.* identity, never a real Partner Center identity."
     }
     Write-Warning "SMOKE BUILD ONLY: synthetic identity; NOT valid for Microsoft Store submission."
-} elseif ($identityName.StartsWith("UnitTests.") -or $identityName.StartsWith("LocalTests.")) {
-    throw "Synthetic identity is not allowed for a real Store candidate."
+} else {
+    $identityFile = Join-Path $PSScriptRoot "identity.json"
+    if (-not (Test-Path $identityFile)) { throw "Focus Player Partner Center identity not found." }
+    $storeIdentity = Get-Content -Raw -Encoding UTF8 $identityFile | ConvertFrom-Json
+    $identityName = [string]$storeIdentity.package_identity_name
+    $publisher = [string]$storeIdentity.package_identity_publisher
+    $publisherDisplay = [string]$storeIdentity.publisher_display_name
+    if ($identityName -ne "pablopcdsantos.FocusPlayer" -or $publisher -ne "CN=A3E973B8-1411-4314-B754-F3DADD99C070") {
+        throw "Unexpected product identity; verify store/identity.json against Partner Center."
+    }
+    foreach ($pair in @(@("FOCUS_STORE_IDENTITY_NAME", $identityName),
+                        @("FOCUS_STORE_PUBLISHER", $publisher),
+                        @("FOCUS_STORE_PUBLISHER_DISPLAY", $publisherDisplay))) {
+        $override = [Environment]::GetEnvironmentVariable($pair[0])
+        if (-not [string]::IsNullOrWhiteSpace($override) -and $override.Trim() -ne $pair[1]) {
+            throw "Conflicting $($pair[0]): environment does not match Partner Center identity."
+        }
+    }
 }
+
 # Reproducible VideoLAN VLC 3.0.24 x64 ZIP SHA-256, cross-checked against
 # archived public mirrors. Never silently upgrade this runtime.
 $vlcHash = "fcf30850371ad10c9373cc4f0f4501e7dee49e3e9ae9f20c72fb2661a1ca6323"
 $version = [Environment]::GetEnvironmentVariable("FOCUS_STORE_VERSION")
-if ([string]::IsNullOrWhiteSpace($version)) { $version = "1.0.0.0" }
+if ([string]::IsNullOrWhiteSpace($version)) {
+    $version = if ($smokeOnly) { "1.0.0.0" } else { [string]$storeIdentity.default_version }
+}
+Write-Host "Package identity: $identityName"
+Write-Host "Publisher: $publisher"
+Write-Host "Version: $version"
 $vlcUrl = "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip"
 $stage = Join-Path (Get-Location).Path "dist\MSIX-staging"
 $archive = Join-Path (Get-Location).Path "dist\vlc-3.0.24-win64.zip"
