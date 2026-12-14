@@ -1,0 +1,70 @@
+# Build a self-contained Microsoft Store MSIX candidate (NOT auto-submitted).
+# Needs exact Partner Center identity and the pinned SHA-256 of the official VLC ZIP.
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+function Need([string]$key) {
+    $value = [Environment]::GetEnvironmentVariable($key)
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        throw "Missing $key. Copy the *Focus Player* product identity from Partner Center."
+    }
+    return $value.Trim()
+}
+
+$identityName = Need "FOCUS_STORE_IDENTITY_NAME"
+$publisher = Need "FOCUS_STORE_PUBLISHER"
+$publisherDisplay = Need "FOCUS_STORE_PUBLISHER_DISPLAY"
+$vlcHash = Need "FOCUS_VLC_ZIP_SHA256"
+$version = [Environment]::GetEnvironmentVariable("FOCUS_STORE_VERSION")
+if ([string]::IsNullOrWhiteSpace($version)) { $version = "1.0.0.0" }
+$vlcUrl = "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip"
+$stage = Join-Path (Get-Location).Path "dist\MSIX-staging"
+$archive = Join-Path (Get-Location).Path "dist\vlc-3.0.24-win64.zip"
+$storeOutput = Join-Path (Get-Location).Path "dist\Store"
+New-Item -ItemType Directory -Force -Path $storeOutput | Out-Null
+
+Write-Host "Building PySide6/Qt Windows 64-bit onedir app..."
+python -m pip install --disable-pip-version-check -r modern/requirements.txt "pyinstaller>=6.10,<7"
+if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
+python scripts/build_icon.py
+if ($LASTEXITCODE -ne 0) { throw "ICO generation failed" }
+python -m PyInstaller --noconfirm --clean --onedir --windowed --name FocusPlayer --icon "assets/focus-player.ico" --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller onedir build failed" }
+if (-not (Test-Path "dist/FocusPlayer/FocusPlayer.exe")) {
+    throw "Missing dist/FocusPlayer/FocusPlayer.exe"
+}
+
+if ($env:FOCUS_VLC_ARCHIVE_PATH -and (Test-Path $env:FOCUS_VLC_ARCHIVE_PATH)) {
+    $archive = (Resolve-Path $env:FOCUS_VLC_ARCHIVE_PATH).Path
+    Write-Host "Using supplied local VideoLAN x64 ZIP"
+} else {
+    Write-Host "Downloading VideoLAN libVLC ZIP *for build*, not at user installation..."
+    Invoke-WebRequest -Uri $vlcUrl -OutFile $archive -MaximumRedirection 6
+}
+$actualHash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+if ($actualHash -ne $vlcHash.ToLowerInvariant()) {
+    throw "VLC ZIP SHA256 mismatch: refusing to package unverified runtime."
+}
+
+Write-Host "Staging offline desktop MSIX..."
+python -m store.prepare_msix --exe-dir "dist/FocusPlayer" --vlc-zip "$archive" --vlc-sha256 "$vlcHash" --staging "$stage" --identity-name "$identityName" --publisher "$publisher" --publisher-display-name "$publisherDisplay" --version "$version"
+if ($LASTEXITCODE -ne 0) { throw "MSIX staging failed" }
+
+# The Windows SDK's MakeAppx.exe, not PyInstaller, is responsible for MSIX.
+$sdk = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+$makeAppx = Get-ChildItem -Path $sdk -Recurse -Filter "makeappx.exe" -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -match '\\x64\\makeappx\.exe$' } |
+    Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $makeAppx) {
+    throw "Windows SDK makeappx.exe not found. Install Windows SDK x64 packaging tools."
+}
+$dest = Join-Path $storeOutput ("{0}_{1}_x64.msix" -f $identityName, $version)
+Write-Host "Packing MSIX with $($makeAppx.FullName)"
+& $makeAppx.FullName pack /d "$stage" /p "$dest" /o
+if ($LASTEXITCODE -ne 0) { throw "MakeAppx semantic packaging validation failed" }
+python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version"
+if ($LASTEXITCODE -ne 0) { throw "MSIX validation failed" }
+$hash = (Get-FileHash -Algorithm SHA256 $dest).Hash.ToLowerInvariant()
+"$hash  $([IO.Path]::GetFileName($dest))" | Set-Content -Encoding ASCII (Join-Path $storeOutput "SHA256SUMS.txt")
+Write-Host "Unsigned Store MSIX candidate: $dest"
+Write-Host "Do NOT sideload unsigned MSIX. Microsoft Store will sign upon successful certification."
