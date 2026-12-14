@@ -43,6 +43,41 @@ modern-package:
       - dist/SHA256SUMS-modern.txt
     expire_in: 90 days
 
+# Store packaging is gated on the real Focus Player product identity.
+# Do not reuse StartupMessage, Floatly or placeholder publisher identifiers.
+store-preflight:
+  stage: validate
+  image: python:3.12-alpine
+  script:
+    - python -m compileall -q store
+    - python -m unittest discover -s tests -p 'test_store_*.py' -v
+
+# Produces an unsigned MSIX for Partner Center, with bundled libVLC (offline).
+# Manual until the correct Partner Center identity and VLC checksum are configured.
+# Variables: FOCUS_STORE_IDENTITY_NAME, FOCUS_STORE_PUBLISHER,
+# FOCUS_STORE_PUBLISHER_DISPLAY, FOCUS_STORE_VERSION (optional, A.B.C.0),
+# FOCUS_VLC_ZIP_SHA256 (pinned official VideoLAN 3.0.24 x64 ZIP checksum).
+store-msix:
+  stage: package
+  tags:
+    - saas-windows-medium-amd64
+  needs:
+    - job: modern-static
+    - job: modern-gui-smoke
+    - job: store-preflight
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+  allow_failure: true
+  script:
+    - .\\store\\build_msix.ps1
+  artifacts:
+    when: on_success
+    paths:
+      - dist/Store/*.msix
+      - dist/Store/SHA256SUMS.txt
+    expire_in: 90 days
+
 # EXE opcional: PyInstaller no próprio Windows, sem Python necessário no computador final.
 # A libVLC ainda depende da instalação do VLC 3.x x64.
 modern-windows-exe:
