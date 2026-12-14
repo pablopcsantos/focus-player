@@ -33,3 +33,8 @@ Mais detalhes em `modern/README.md` e `docs/GUI-FOCUS-DARK.md`. Informações de
 
 A estrutura para gerar **MSIX offline** foi adicionada em `store/`. O job `store-preflight` testa a estrutura, e `store-msix` constrói o MSIX no Windows com a identidade **real do Focus Player**, após fornecer os valores correspondentes ao Partner Center e a soma SHA-256 oficial do VLC. **O app ainda não foi submetido, assinado ou certificado pela Microsoft.** Consulte [store/README.md](store/README.md).
 
+
+
+## Teste de MSIX no Windows
+
+O MSIX para upload no Partner Center é **intencionalmente sem assinatura** e falha na instalação direta (por exemplo, 0x800B010A). Para testar antes da certificação, use o novo job `store-msix-local-test`, que produz o MSIX assinado temporariamente e um certificado **público** `.cer` para confiar apenas no PC de testes. Veja `store/README.md`. Não altere as configurações de segurança do Windows para instalar o pacote de produção sem assinatura.

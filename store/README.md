@@ -1,5 +1,44 @@
 # Publicar Focus Player na Microsoft Store — MSIX
 
+## Erro 0x800B010A ao instalar o MSIX pelo Windows
+
+**Causa neste projeto:** o job `store-msix` constrói deliberadamente um pacote **sem assinatura digital** para entregar ao Partner Center. O Windows **não deve instalar** diretamente esse arquivo. A Microsoft Store aplica sua assinatura confiável **após a certificação**.
+
+Dois arquivos com objetivos diferentes:
+
+- **Para enviar ao Partner Center:** `store-msix` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64.msix`, **sem assinatura**. Não executar nem tentar corrigir com instalação de certificados.
+- **Para testar em seu Windows antes da publicação:** `store-msix-local-test` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64_LOCAL-TEST.msix`, **assinado com certificado temporário de desenvolvimento**. Esse job entrega também **somente a parte pública** `FocusPlayer-LOCAL-TEST-PUBLIC.cer` e instruções `LEIA-ME-TESTE-LOCAL.txt`. Ele não distribui o arquivo secreto PFX ou a chave privada.
+
+### Instalação de teste no Windows 11 Home
+
+1. Faça download dos artefatos do job **store-msix-local-test** (somente após o job mostrar **success**). Extraia-os e confirme que o MSIX e o certificado `.cer` vieram do mesmo job.
+2. Abra **PowerShell como administrador** e navegue à pasta que contém `FocusPlayer-LOCAL-TEST-PUBLIC.cer`.
+3. Confirme que o certificado foi gerado para o Publisher esperado:
+
+   ```powershell
+   $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path .\FocusPlayer-LOCAL-TEST-PUBLIC.cer).Path)
+   $cert.Subject
+   $cert.Thumbprint
+   # Subject esperado: CN=A3E973B8-1411-4314-B754-F3DADD99C070
+   ```
+
+4. **Somente no seu PC de teste**, importe o certificado público para **Pessoas Confiáveis do Computador Local** (**não** para Autoridades de Certificação Raiz Confiáveis):
+
+   ```powershell
+   Import-Certificate -FilePath ".\FocusPlayer-LOCAL-TEST-PUBLIC.cer" -CertStoreLocation "Cert:\LocalMachine\TrustedPeople"
+   ```
+
+5. Feche o PowerShell elevado; clique duas vezes no arquivo `*_LOCAL-TEST.msix` para instalar. Ou use `Add-AppxPackage` num PowerShell normal com o caminho local.
+6. Ao terminar os testes, desinstale o Focus Player e abra `certlm.msc` → **Pessoas Confiáveis → Certificados** para excluir **somente** o certificado específico deste teste, identificando-o pela impressão digital mostrada no passo 3.
+
+**Aviso:** adicionar um certificado a Pessoas Confiáveis permite que pacotes assinados com essa identidade sejam reconhecidos no computador enquanto ele estiver confiável. Use essa medida **apenas para testes temporários** com artefatos do próprio repositório. Não desative a checagem de assinaturas, o SmartScreen, o antivírus, nem importe certificados autoassinados para o repositório de **raízes confiáveis**.
+
+**Não envie** `*_LOCAL-TEST.msix` ao Partner Center e não tente distribuí-lo aos usuários da Store. Cada novo build de teste utiliza um certificado temporário diferente, o que pode exigir importar seu novo `.cer`. Remova uma instalação de teste antes de instalar a versão certificada pela Microsoft Store.
+
+Documentação da Microsoft: https://learn.microsoft.com/pt-br/windows/msix/package/sign-msix-package-guide
+
+---
+
 ## Identidade oficial recebida do Partner Center
 
 O aplicativo **Focus Player** já possui nome reservado e identidade vinculada a este repositório no arquivo `store/identity.json`. Os valores públicos usados no manifesto são:
