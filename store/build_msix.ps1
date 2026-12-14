@@ -72,6 +72,15 @@ Write-Host "Staging offline desktop MSIX..."
 python -m store.prepare_msix --lgpl-license "$lgplFile" --exe-dir "dist/FocusPlayer" --vlc-zip "$archive" --vlc-sha256 "$vlcHash" --staging "$stage" --identity-name "$identityName" --publisher "$publisher" --publisher-display-name "$publisherDisplay" --version "$version"
 if ($LASTEXITCODE -ne 0) { throw "MSIX staging failed" }
 
+# Validate that the bundled VLC DLLs can actually load in the Windows build
+# environment, without any VLC installation and without touching user files.
+$env:PYTHON_VLC_LIB_PATH = Join-Path $stage "VLC\libvlc.dll"
+$env:PYTHON_VLC_MODULE_PATH = Join-Path $stage "VLC"
+$env:VLC_PLUGIN_PATH = Join-Path $stage "VLC\plugins"
+$env:PATH = (Join-Path $stage "VLC") + ";" + $env:PATH
+python -c "import os, vlc; os.add_dll_directory(os.environ['PYTHON_VLC_MODULE_PATH']); x=vlc.Instance('--quiet'); assert x is not None, 'libVLC failed'; print('Bundled libVLC initialized:',vlc.libvlc_get_version()); x.release()"
+if ($LASTEXITCODE -ne 0) { throw "Bundled libVLC runtime failed startup check" }
+
 # The Windows SDK's MakeAppx.exe, not PyInstaller, is responsible for MSIX.
 $sdk = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
 $makeAppx = Get-ChildItem -Path $sdk -Recurse -Filter "makeappx.exe" -File -ErrorAction SilentlyContinue |
