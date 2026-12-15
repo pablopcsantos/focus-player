@@ -5,7 +5,7 @@ A Microsoft informa que o WACK está descontinuado e pode ser usado para verific
 Se não houver relatório, no Windows de teste:
 1. Instale um Windows SDK que contenha Windows App Certification Kit (selecione o componente no instalador).
 2. Instale LOCAL-TEST da mesma compilação do STORE conforme store/README.md.
-3. No menu Iniciar, abra Windows App Cert Kit como administrador, selecione Validate a Windows app e Focus Player. Execute os testes aplicáveis, salve XML/HTML.
+3. No menu Iniciar, abra Windows App Cert Kit como administrador, selecione Validate a Windows app e FocusPlayer. Execute os testes aplicáveis, salve XML/HTML.
 4. Alternativamente, em PowerShell elevado numa sessão ativa:
 
 ```powershell

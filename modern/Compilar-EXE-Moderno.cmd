@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Compilar Focus Player Modern para Windows
+title Compilar FocusPlayer Modern para Windows
 where py >nul 2>nul
 if errorlevel 1 (
     echo Instale Python 3 x64 em python.org antes de compilar.

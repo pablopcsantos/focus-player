@@ -1,9 +1,9 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Focus Player Modern - Preparacao
+title FocusPlayer Modern - Preparacao
 echo.
-echo  Focus Player Modern - Interface grafite
+echo  FocusPlayer Modern - Interface grafite
 echo  Esta versao e uma previa Qt. Nao modifica o FocusPlayer.exe legado.
 echo.
 where py >nul 2>nul
@@ -19,13 +19,13 @@ if not exist ".venv\Scripts\python.exe" (
     ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r "requirements.txt"
     if errorlevel 1 goto :fail
 )
-echo Iniciando Focus Player Modern...
+echo Iniciando FocusPlayer Modern...
 ".venv\Scripts\python.exe" -m modern.app
 if errorlevel 1 goto :fail
 exit /b 0
 :fail
 echo.
-echo O Focus Player Modern encontrou um erro.
+echo O FocusPlayer Modern encontrou um erro.
 echo Confira se Python x64, VLC 3.x x64 e as dependencias estao instalados.
 pause
 exit /b 1

@@ -1,4 +1,4 @@
-"""Focus Player Modern — Qt/PySide6, interface de estudo em grafite profundo.
+"""FocusPlayer Modern — Qt/PySide6, interface de estudo em grafite profundo.
 
 Módulo separado do binário Win32 legado até a validação de paridade no Windows.
 """
@@ -92,7 +92,7 @@ class FocusWindow(QMainWindow):
         self._seek_dragged = False
         self._top = False
 
-        self.setWindowTitle("Focus Player")
+        self.setWindowTitle("FocusPlayer")
         self.language = normalized_language(self.settings.value("language", DEFAULT_LANGUAGE))
         self.exit_phrase = self._load_exit_phrase()
         self.backend.language = self.language
@@ -628,7 +628,7 @@ class FocusWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    app.setApplicationName("Focus Player")
+    app.setApplicationName("FocusPlayer")
     app.setOrganizationName("FocusPlayer")
     app.setStyle("Fusion")
     app.setStyleSheet(qss())

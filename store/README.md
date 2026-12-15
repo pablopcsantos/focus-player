@@ -1,4 +1,4 @@
-# Publicar Focus Player na Microsoft Store — MSIX
+# Publicar FocusPlayer na Microsoft Store — MSIX
 
 ## Erro 0x800B010A ao instalar o MSIX pelo Windows
 
@@ -6,15 +6,15 @@
 
 Dois arquivos com objetivos diferentes:
 
-- **Para enviar ao Partner Center:** artefato `FocusPlayer-MSIX-STORE` → `pablopcdsantos.FocusPlayer_1.0.1.0_x64.msix`, **sem assinatura**. Não executar nem tentar corrigir com instalação de certificados.
-- **Para testar em seu Windows antes da publicação:** artefato `FocusPlayer-MSIX-LOCAL-TEST` → `pablopcdsantos.FocusPlayer_1.0.1.0_x64_LOCAL-TEST.msix`, **assinado com certificado temporário de desenvolvimento**. Esse artefato entrega também **somente a parte pública** `FocusPlayer-LOCAL-TEST-PUBLIC.cer` e instruções `LEIA-ME-TESTE-LOCAL.txt`. Ele não distribui o arquivo secreto PFX ou a chave privada.
+- **Para enviar ao Partner Center:** artefato `FocusPlayer-MSIX-STORE` → `pablopcdsantos.FocusPlayer_1.0.2.0_x64.msix`, **sem assinatura**. Não executar nem tentar corrigir com instalação de certificados.
+- **Para testar em seu Windows antes da publicação:** artefato `FocusPlayer-MSIX-LOCAL-TEST` → `pablopcdsantos.FocusPlayer_1.0.2.0_x64_LOCAL-TEST.msix`, **assinado com certificado temporário de desenvolvimento**. Esse artefato entrega também **somente a parte pública** `FocusPlayer-LOCAL-TEST-PUBLIC.cer` e instruções `LEIA-ME-TESTE-LOCAL.txt`. Ele não distribui o arquivo secreto PFX ou a chave privada.
 
 ### Alternativa de assinatura no próprio Windows
 
 Se a compilação ou assinatura no GitHub Actions falhar, é possível assinar localmente o MSIX original já produzido. Baixe os scripts [sign_local_test.ps1](sign_local_test.ps1) e [prepare_local_test_from_unsigned.ps1](prepare_local_test_from_unsigned.ps1), coloque-os ao lado do MSIX original e instale o SignTool x64 do Windows SDK. No Windows PowerShell, execute:
 
 ```powershell
-.\prepare_local_test_from_unsigned.ps1 -UnsignedMsixPath ".\pablopcdsantos.FocusPlayer_1.0.1.0_x64.msix"
+.\prepare_local_test_from_unsigned.ps1 -UnsignedMsixPath ".\pablopcdsantos.FocusPlayer_1.0.2.0_x64.msix"
 ```
 
 O script preserva o original, gera uma cópia assinada e um certificado público. Não instala certificados automaticamente. Siga as instruções abaixo. Não altere a segurança do Windows para instalar um MSIX sem assinatura confiável.
@@ -39,7 +39,7 @@ O script preserva o original, gera uma cópia assinada e um certificado público
    ```
 
 5. Feche o PowerShell elevado; clique duas vezes no arquivo `*_LOCAL-TEST.msix` para instalar. Ou use `Add-AppxPackage` num PowerShell normal com o caminho local.
-6. Ao terminar os testes, desinstale o Focus Player e abra `certlm.msc` → **Pessoas Confiáveis → Certificados** para excluir **somente** o certificado específico deste teste, identificando-o pela impressão digital mostrada no passo 3.
+6. Ao terminar os testes, desinstale o FocusPlayer e abra `certlm.msc` → **Pessoas Confiáveis → Certificados** para excluir **somente** o certificado específico deste teste, identificando-o pela impressão digital mostrada no passo 3.
 
 **Aviso:** adicionar um certificado a Pessoas Confiáveis permite que pacotes assinados com essa identidade sejam reconhecidos no computador enquanto ele estiver confiável. Use essa medida **apenas para testes temporários** com artefatos do próprio repositório. Não desative a checagem de assinaturas, o SmartScreen, o antivírus, nem importe certificados autoassinados para o repositório de **raízes confiáveis**.
 
@@ -51,15 +51,15 @@ Documentação da Microsoft: https://learn.microsoft.com/pt-br/windows/msix/pack
 
 ## Identidade oficial recebida do Partner Center
 
-O aplicativo **Focus Player** possui identidade vinculada a este repositório no arquivo `store/identity.json`. Os valores públicos usados no manifesto são:
+O aplicativo **FocusPlayer** possui identidade vinculada a este repositório no arquivo `store/identity.json`. Os valores públicos usados no manifesto são:
 
 - **Package/Identity/Name:** `pablopcdsantos.FocusPlayer`
 - **Package/Identity/Publisher:** `CN=A3E973B8-1411-4314-B754-F3DADD99C070`
 - **PublisherDisplayName:** `pablopcdsantos`
 - **Package Family Name (informativo):** `pablopcdsantos.FocusPlayer_hs8prrfh4q9y2`
 - **Package SID (informativo):** consta em `store/identity.json`; não deve entrar no manifesto.
-- **Versão candidata atual:** `1.0.1.0` (substitui `1.0.0.0`).
-- **Package/Properties/DisplayName e VisualElements/DisplayName:** `FocusPlayer` (sem espaço), hipótese de correção após rejeição de `Focus Player`; confirme o nome reservado no Partner Center.
+- **Versão candidata atual:** `1.0.2.0` (substitui `1.0.0.0`).
+- **Package/Properties/DisplayName e VisualElements/DisplayName:** `FocusPlayer` (sem espaço), nome reservado confirmado pelo responsável pelo aplicativo.
 
 Para gerar o MSIX de produção, o workflow GitHub Actions utiliza estes valores versionados automaticamente, **sem exigir variáveis de identidade do GitHub**. Se alguma variável antiga com nome `FOCUS_STORE_...` estiver configurada e entrar em conflito, o build falha deliberadamente.
 
@@ -83,15 +83,15 @@ A implementação está em `store/prepare_msix.py`, `store/build_msix.ps1`, `sto
 
 ## Conferência dos dados oficiais no Partner Center
 
-1. Confirme o nome reservado em **Product management > Manage app names**. O candidato usa `FocusPlayer` sem espaço; se a grafia reservada for outra, atualize `package_display_name` em `store/identity.json` e reconstrua. O nome técnico da identidade não comprova o nome reservado.
+1. O nome reservado confirmado é `FocusPlayer` (sem espaço), em **Product management > Manage app names**. O build recusa qualquer outra grafia.
 2. Confira os três campos públicos armazenados no repositório:
    - `Package/Identity/Name` → variável CI `FOCUS_STORE_IDENTITY_NAME`;
    - `Package/Identity/Publisher` → `FOCUS_STORE_PUBLISHER`;
    - `PublisherDisplayName` → `FOCUS_STORE_PUBLISHER_DISPLAY`.
-3. A versão candidata atual é `1.0.1.0`. Para publicar atualizações, aumente o número da versão em `store/identity.json` ou defina `FOCUS_STORE_VERSION` (sempre com último campo `0`).
+3. A versão candidata atual é `1.0.2.0`. Para publicar atualizações, aumente o número da versão em `store/identity.json` ou defina `FOCUS_STORE_VERSION` (sempre com último campo `0`).
 4. **Não é necessário criar variáveis de identidade no GitHub**: os valores já estão registrados em `store/identity.json`. Não é preciso armazenar certificado privado ou credenciais do Partner Center. O ZIP VideoLAN x64 e seu checksum estão fixados no script; opcionalmente forneça o arquivo no runner Windows usando `FOCUS_VLC_ARCHIVE_PATH`.
 
-**Identidade do Focus Player recebida e configurada.** Não reutilizar identidades de outros aplicativos.
+**Identidade do FocusPlayer recebida e configurada.** Não reutilizar identidades de outros aplicativos.
 
 ## Job Microsoft Store MSIX
 
@@ -129,4 +129,4 @@ O script local `store/build_msix.ps1` ainda aceita o modo de teste sintético `F
 
 ## Corrigir rejeição de upload por nome e famílias de dispositivos
 
-O Partner Center rejeitou `Focus Player` como DisplayName. O manifesto agora lê `package_display_name` da identidade versionada; ambos os campos DisplayName são verificados no MSIX. Confirme `FocusPlayer` em Manage app names ou reserve o nome desejado no **mesmo produto**. Não altere Name/Publisher/PFN. Remova o pacote rejeitado `1.0.0.0`, carregue o novo MSIX de produção e aguarde a validação. Em Device family availability mantenha apenas Windows 10/11 Desktop; não marque Xbox, mobile, IoT, HoloLens, Team ou famílias futuras não testadas. `Windows.Desktop` já é a única família do manifesto, arquitetura x64. Se usar grupos de mercado, atribua um pacote aceito a cada grupo ou simplifique para um grupo de mercados com o mesmo pacote. Os avisos de ausência de pacote e de validação podem ser consequências da rejeição de nome. Não enviar para certificação enquanto houver erros ou bloqueios de licenciamento.
+O Partner Center rejeitou a grafia anterior com espaço como DisplayName. O nome reservado confirmado é `FocusPlayer`. Ambos os campos DisplayName são verificados no MSIX. Não altere Name/Publisher/PFN. Remova o pacote rejeitado `1.0.0.0` e qualquer candidato anterior da submissão, carregue o novo MSIX de produção `1.0.2.0` e aguarde a validação. Em Device family availability mantenha apenas Windows 10/11 Desktop; não marque Xbox, mobile, IoT, HoloLens, Team ou famílias futuras não testadas. `Windows.Desktop` já é a única família do manifesto, arquitetura x64. Se usar grupos de mercado, atribua um pacote aceito a cada grupo ou simplifique para um grupo de mercados com o mesmo pacote. Os avisos de ausência de pacote e de validação podem ser consequências da rejeição de nome. Não enviar para certificação enquanto houver erros ou bloqueios de licenciamento.

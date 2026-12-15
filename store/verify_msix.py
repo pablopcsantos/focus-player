@@ -10,6 +10,8 @@ NS = {"m": "http://schemas.microsoft.com/appx/manifest/foundation/windows10",
 
 def check(path: Path, identity_name: str, publisher: str, version: str,
           display_name: str = "FocusPlayer", publisher_display: str | None = None) -> None:
+    if display_name != "FocusPlayer":
+        raise ValueError("DisplayName must exactly match the reserved name: FocusPlayer")
     with ZipFile(path) as bundle:
         assert bundle.testzip() is None, "MSIX archive is corrupted"
         members = set(bundle.namelist())

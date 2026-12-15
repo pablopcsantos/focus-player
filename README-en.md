@@ -1,4 +1,4 @@
-# Focus Player
+# FocusPlayer
 
 *Other languages: [Português](README.md) · [Español](README-es.md)*
 
@@ -34,9 +34,9 @@ Always-on-top is a visual aid, not a Windows lock. Other applications can run, a
 
 ## Build and publication
 
-The [Focus Player - Microsoft Store](.github/workflows/store.yml) workflow runs domain and manifest tests, offscreen Qt interface tests, Windows x64 packaging with PyInstaller onedir and MakeAppx, and signature verification for the test package. It runs on pushes to main or manually via Actions > Run workflow. The production MSIX is preserved before signing a separate copy. No private key is distributed.
+The [FocusPlayer - Microsoft Store](.github/workflows/store.yml) workflow runs domain and manifest tests, offscreen Qt interface tests, Windows x64 packaging with PyInstaller onedir and MakeAppx, and signature verification for the test package. It runs on pushes to main or manually via Actions > Run workflow. The production MSIX is preserved before signing a separate copy. No private key is distributed.
 
-The official identity and candidate version `1.0.1.0` are in [store/identity.json](store/identity.json). The MSIX DisplayName was changed to `FocusPlayer` (no space) after `Focus Player` was rejected; confirm the reserved spelling in Partner Center. Only Windows 10/11 Desktop x64 is supported.
+The official identity and candidate version `1.0.2.0` are in [store/identity.json](store/identity.json). The app owner confirmed the reserved name `FocusPlayer` (no space), used in both MSIX DisplayName fields and the interface. Only Windows 10/11 Desktop x64 is supported.
 
 **Status:** automated tests and Windows packaging in the visual-identity workflow succeeded. The author reported a successful local Windows test (without specifying every scenario or whether VLC was separately installed). **Publication remains pending:** confirmation of playback without separate VLC, Qt/libVLC and plugin license review, WACK, real screenshots, privacy and Partner Center submission. CI artifacts do not constitute Microsoft approval. See [the publication and testing guide](store/README.md).
 

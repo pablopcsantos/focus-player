@@ -1,4 +1,4 @@
-"""Tokens centralizados do tema grafite do Focus Player Modern."""
+"""Tokens centralizados do tema grafite do FocusPlayer Modern."""
 from dataclasses import dataclass
 
 

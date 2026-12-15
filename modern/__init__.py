@@ -1,1 +1,1 @@
-"""Interface moderna do Focus Player (prévia PySide6)."""
+"""Interface moderna do FocusPlayer (prévia PySide6)."""

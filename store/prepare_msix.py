@@ -117,8 +117,8 @@ def copy_vlc_runtime(vlc_archive: Path, destination: Path) -> list[str]:
 def make_manifest(name: str, publisher: str, publisher_display: str,
                   version: str, display_name: str = "FocusPlayer") -> bytes:
     validate_identity(name, publisher, publisher_display, version)
-    if not display_name or display_name != display_name.strip() or len(display_name) > 256:
-        raise ValueError("Use the exact reserved Store display name")
+    if display_name != "FocusPlayer":
+        raise ValueError("DisplayName must exactly match the reserved name: FocusPlayer")
     pkg = ET.Element(q(FOUNDATION, "Package"), {"IgnorableNamespaces": "uap10"})
     ET.SubElement(pkg, q(FOUNDATION, "Identity"), {
         "Name": name, "Publisher": publisher, "Version": version,
@@ -197,7 +197,7 @@ def prepare(exe_dir: Path, vlc_zip: Path, expected_sha256: str,
     )
     # License notice for redistributed VLC/Qt components.
     (staging / "THIRD-PARTY-NOTICES.txt").write_text(
-        "Focus Player includes the libVLC 3.x runtime from VideoLAN.\n"
+        "FocusPlayer includes the libVLC 3.x runtime from VideoLAN.\n"
         "libVLC's LGPL license is under VLC/COPYING.LIB.\n"
         "Qt/PySide6 Essentials license information: https://www.qt.io/licensing/\n"
         "VLC sources and license information: https://www.videolan.org/vlc/libvlc.html\n"

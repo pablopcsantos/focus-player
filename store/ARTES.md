@@ -16,7 +16,7 @@ Não são necessários os materiais específicos para Xbox, jogos ou HoloLens, p
 
 ## Capturas de tela reais (pendentes)
 
-É necessário pelo menos 1 screenshot PNG desktop, de 1366x768 ou maior (máximo 50 MB por arquivo). Recomendamos 5, em 1920x1080, capturadas no Focus Player instalado. Não use a prévia pequena do CI como screenshot de loja, não estique imagens nem invente telas.
+É necessário pelo menos 1 screenshot PNG desktop, de 1366x768 ou maior (máximo 50 MB por arquivo). Recomendamos 5, em 1920x1080, capturadas no FocusPlayer instalado. Não use a prévia pequena do CI como screenshot de loja, não estique imagens nem invente telas.
 
 1. Reprodução em tela cheia, mostrando os controles e um vídeo de sua autoria ou licenciado para divulgação.
 2. Controles de velocidade, volume e linha do tempo.

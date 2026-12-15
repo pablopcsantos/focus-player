@@ -1,4 +1,4 @@
-# Focus Player
+# FocusPlayer
 # PT-BR: Aplicação desktop de reprodução de vídeos para estudo com menos distrações,
 # desenvolvida de forma independente por Pablo Phillipe Cândido dos Santos.
 # IA generativa auxiliou o desenvolvimento; concepção, implementação, integração

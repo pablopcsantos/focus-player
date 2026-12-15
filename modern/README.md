@@ -1,4 +1,4 @@
-# Focus Player — Qt / Windows
+# FocusPlayer — Qt / Windows
 
 Esta é a **única implementação mantida**: PySide6 para interface escura e python-vlc/libVLC 3.x para vídeo. Os antigos protótipos Win32, isolamento de desktop e bloqueios administrativos foram retirados.
 

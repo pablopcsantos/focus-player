@@ -29,7 +29,7 @@ class StoreManifestTests(unittest.TestCase):
         self.assertEqual(identity["publisher_display_name"], "pablopcdsantos")
         self.assertEqual(identity["package_family_name"], "pablopcdsantos.FocusPlayer_hs8prrfh4q9y2")
         self.assertEqual(identity["package_sid"], "S-1-15-2-2773707184-3770864893-1275656492-4243042960-2144263872-2037831866-281401886")
-        self.assertEqual(identity["default_version"], "1.0.1.0")
+        self.assertEqual(identity["default_version"], "1.0.2.0")
         self.assertEqual(identity["package_display_name"], "FocusPlayer")
         manifest = ET.fromstring(make_manifest(
             identity["package_identity_name"],
@@ -86,6 +86,12 @@ class StoreManifestTests(unittest.TestCase):
             with self.subTest(name=name, publisher=publisher, version=version):
                 with self.assertRaises(ValueError):
                     validate_identity(name, publisher, DISPLAY, version)
+
+    def test_manifest_rejects_incorrect_reserved_name(self):
+        for bad_name in ("Focus Player", "focusplayer", "FocusPlayer ", ""):
+            with self.subTest(display_name=bad_name):
+                with self.assertRaisesRegex(ValueError, "DisplayName"):
+                    make_manifest(NAME, PUBLISHER, DISPLAY, VERSION, bad_name)
 
     def test_manifest_has_correct_schema_and_minimum_privilege(self):
         xml = make_manifest(NAME, PUBLISHER, DISPLAY, VERSION)
@@ -178,6 +184,24 @@ class StoreOfflinePackageTests(unittest.TestCase):
             check(msix, NAME, PUBLISHER, VERSION, "Focus Player", DISPLAY)
         with self.assertRaisesRegex(ValueError, "PublisherDisplayName"):
             check(msix, NAME, PUBLISHER, VERSION, "FocusPlayer", "Other publisher")
+
+        # Verify the actual archived manifest, not just the supplied expected value.
+        for field in ("properties", "visuals"):
+            with self.subTest(field=field):
+                bad_msix = self.root / f"bad-{field}.msix"
+                with ZipFile(msix) as original, ZipFile(bad_msix, "w", ZIP_STORED) as bad:
+                    for member in original.namelist():
+                        payload = original.read(member)
+                        if member == "AppxManifest.xml":
+                            root = ET.fromstring(payload)
+                            if field == "properties":
+                                root.find(f"{{{FOUNDATION}}}Properties/{{{FOUNDATION}}}DisplayName").text = "Focus Player"
+                            else:
+                                root.find(f"{{{FOUNDATION}}}Applications/{{{FOUNDATION}}}Application/{{{UAP}}}VisualElements").set("DisplayName", "Focus Player")
+                            payload = ET.tostring(root, encoding="utf-8")
+                        bad.writestr(member, payload)
+                with self.assertRaisesRegex(ValueError, "DisplayName"):
+                    check(bad_msix, NAME, PUBLISHER, VERSION, "FocusPlayer", DISPLAY)
 
     def test_rejects_bad_hash_without_writing_staging(self):
         stage = self.root / "failed"

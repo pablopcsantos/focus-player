@@ -6,7 +6,7 @@ Set-StrictMode -Version Latest
 function Need([string]$key) {
     $value = [Environment]::GetEnvironmentVariable($key)
     if ([string]::IsNullOrWhiteSpace($value)) {
-        throw "Missing $key. Copy the *Focus Player* product identity from Partner Center."
+        throw "Missing $key. Copy the *FocusPlayer* product identity from Partner Center."
     }
     return $value.Trim()
 }
@@ -33,13 +33,13 @@ if ($smokeOnly) {
     Write-Warning "SMOKE BUILD ONLY: synthetic identity; NOT valid for Microsoft Store submission."
 } else {
     $identityFile = Join-Path $PSScriptRoot "identity.json"
-    if (-not (Test-Path $identityFile)) { throw "Focus Player Partner Center identity not found." }
+    if (-not (Test-Path $identityFile)) { throw "FocusPlayer Partner Center identity not found." }
     $storeIdentity = Get-Content -Raw -Encoding UTF8 $identityFile | ConvertFrom-Json
     $identityName = [string]$storeIdentity.package_identity_name
     $publisher = [string]$storeIdentity.package_identity_publisher
     $publisherDisplay = [string]$storeIdentity.publisher_display_name
     $displayName = [string]$storeIdentity.package_display_name
-    if ([string]::IsNullOrWhiteSpace($displayName)) { throw "Missing package_display_name: use the exact reserved Store name." }
+    if ($displayName -cne "FocusPlayer") { throw "package_display_name must exactly match the reserved name: FocusPlayer." }
     if ($identityName -ne "pablopcdsantos.FocusPlayer" -or $publisher -ne "CN=A3E973B8-1411-4314-B754-F3DADD99C070") {
         throw "Unexpected product identity; verify store/identity.json against Partner Center."
     }
@@ -144,14 +144,14 @@ if ($localTest) {
     python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version" --display-name "$displayName" --publisher-display-name "$publisherDisplay"
     if ($LASTEXITCODE -ne 0) { throw "Signed MSIX validation failed" }
     @'
-FOCUS PLAYER — MSIX LOCAL TEST ONLY
+FocusPlayer — MSIX LOCAL TEST ONLY
 
 This package is signed with a TEMPORARY self-signed developer certificate.
 DO NOT upload this signed MSIX to Partner Center and DO NOT distribute it
 to the public. Production Store submissions use the unsigned MSIX artifact.
 
 Only on a computer you control, after confirming the files came from the
-Focus Player GitHub Actions workflow:
+FocusPlayer GitHub Actions workflow:
 
 1. Open Windows PowerShell as Administrator.
 2. Navigate to the folder where the artifacts were extracted.
@@ -166,7 +166,7 @@ verification. Inspect the certificate and AppX deployment event logs.
 AFTER TESTING:
   Open certlm.msc > Trusted People > Certificates and remove ONLY the
   certificate with the thumbprint in the certificate file, and uninstall
-  Focus Player from Windows Settings > Apps > Installed apps.
+  FocusPlayer from Windows Settings > Apps > Installed apps.
 
 The certificate expires after 30 days. A new test build may require trusting
 a different public certificate. NEVER import the private PFX key.

@@ -1,4 +1,4 @@
-"""Regras da única sessão do Focus Player (sem modos alternativos)."""
+"""Regras da única sessão do FocusPlayer (sem modos alternativos)."""
 from dataclasses import dataclass
 from time import monotonic
 

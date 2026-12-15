@@ -72,10 +72,10 @@ def main():
     (notices / "versions.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
     shutil.copyfile("docs/LICENCAS-E-DISTRIBUICAO.md", notices / "REVIEW.md")
     (stage / "THIRD-PARTY-NOTICES.txt").write_text(
-        "Focus Player uses Qt/PySide6, Shiboken6, CPython, python-vlc/libVLC and PyInstaller.\n"
+        "FocusPlayer uses Qt/PySide6, Shiboken6, CPython, python-vlc/libVLC and PyInstaller.\n"
         "See ThirdPartyLicenses/ for collected notices, versions and review status.\n"
         "See VLC/COPYING.LIB and VLC/COPYING.txt (when present).\n"
-        "Third-party license rights are not limited by Focus Player authorship.\n"
+        "Third-party license rights are not limited by FocusPlayer authorship.\n"
         "Source references: https://github.com/pablopcsantos/focus-player/blob/main/docs/LICENCAS-E-DISTRIBUICAO.md\n"
         "Development build; this inventory does not certify license compliance.\n", encoding="utf-8")
     out.mkdir(parents=True, exist_ok=True)

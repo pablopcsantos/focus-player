@@ -1,4 +1,4 @@
-FOCUS PLAYER — TESTE LOCAL APENAS
+FocusPlayer — TESTE LOCAL APENAS
 
 NÃO envie este pacote à Microsoft Store. O artefato FocusPlayer-MSIX-STORE é
 separado e contém o MSIX sem assinatura para o Partner Center.

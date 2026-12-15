@@ -17,7 +17,7 @@ if (-not $PackagePath.EndsWith("_LOCAL-TEST.msix", [StringComparison]::OrdinalIg
     throw "Refusing to sign any MSIX not explicitly named *_LOCAL-TEST.msix."
 }
 if ($Publisher -ne "CN=A3E973B8-1411-4314-B754-F3DADD99C070") {
-    throw "Unexpected certificate subject. Check the Focus Player identity."
+    throw "Unexpected certificate subject. Check the FocusPlayer identity."
 }
 $sdk = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
 $signTool = Get-ChildItem -LiteralPath $sdk -Recurse -Filter "signtool.exe" -File -ErrorAction SilentlyContinue |
@@ -37,7 +37,7 @@ try {
         -KeyUsage DigitalSignature -KeyAlgorithm RSA -KeyLength 3072 `
         -KeyExportPolicy Exportable -CertStoreLocation "Cert:\CurrentUser\My" `
         -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}") `
-        -FriendlyName "Focus Player - LOCAL TEST ONLY" `
+        -FriendlyName "FocusPlayer - LOCAL TEST ONLY" `
         -NotAfter (Get-Date).AddDays(30)
     if (-not $certificate) { throw "Failed to create local test certificate." }
 

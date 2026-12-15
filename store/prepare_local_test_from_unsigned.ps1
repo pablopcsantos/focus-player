@@ -38,9 +38,13 @@ $publisher = [string]$manifest.Package.Identity.Publisher
 $version = [string]$manifest.Package.Identity.Version
 if ($name -ne "pablopcdsantos.FocusPlayer" -or
     $publisher -ne "CN=A3E973B8-1411-4314-B754-F3DADD99C070") {
-    throw "Wrong app identity: this tool can ONLY sign the official Focus Player MSIX."
+    throw "Wrong app identity: this tool can ONLY sign the official FocusPlayer MSIX."
 }
 if (-not $version) { throw "MSIX manifest version is missing." }
+if ([string]$manifest.Package.Properties.DisplayName -cne "FocusPlayer" -or
+    [string]$manifest.Package.Applications.Application.VisualElements.DisplayName -cne "FocusPlayer") {
+    throw "MSIX display names must exactly match the reserved name: FocusPlayer."
+}
 
 $folder = Split-Path -Parent $source
 $stem = [IO.Path]::GetFileNameWithoutExtension($source)

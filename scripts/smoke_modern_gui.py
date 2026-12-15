@@ -38,6 +38,10 @@ def main():
         w._retranslate_ui()
         w.show()
         app.processEvents()
+        assert w.windowTitle() == "FocusPlayer"
+        for locale in ("pt-BR", "es", "en"):
+            for key in ("settings_title", "dialog_exit_title"):
+                assert translate(locale, key).endswith("FocusPlayer")
         assert w.pages.currentWidget() is w.home
         assert 505 <= w.width() <= 690, w.width()
         assert 245 <= w.height() <= 390, w.height()
