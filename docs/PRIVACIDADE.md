@@ -1,20 +1,6 @@
-# FocusPlayer — Política de privacidade / Privacy policy / Política de privacidad
+# FocusPlayer — Privacy policy / Política de privacidade / Política de privacidad
 
-Atualização / Last updated / Última actualización: 15/12/2026
-
-## Português (Brasil)
-
-Responsável: Pablo Phillipe Cândido dos Santos, desenvolvedor independente.
-
-O FocusPlayer reproduz vídeos escolhidos pelo usuário no Windows. Não exige cadastro, não apresenta publicidade e não implementa analytics, telemetria própria, servidor do aplicativo nem envio de vídeos, legendas, preferências ou dados de sessões ao desenvolvedor.
-
-O aplicativo lê os arquivos de vídeo e legendas selecionados para reprodução. QSettings armazena localmente idioma, duração, frase personalizada de encerramento e último diretório escolhido no seletor de vídeos para manter as preferências. Capturas solicitadas pelo usuário são gravadas como PNG em Imagens/FocusPlayer. O código não salva histórico de sessões. Evite informações sensíveis na frase personalizada.
-
-A reprodução de mídia local compatível não exige conexão. Unidades de rede, pastas sincronizadas e referências externas em arquivos multimídia podem envolver serviços de terceiros. Windows, Microsoft Store, GitHub e provedores de armazenamento aplicam suas próprias políticas.
-
-Altere preferências em Configurações. Para remover dados do aplicativo, utilize as opções de redefinição/desinstalação do Windows, quando disponíveis; apague capturas PNG e arquivos de mídia separadamente, se desejar.
-
-Contato: [suporte público do FocusPlayer](https://github.com/pablopcsantos/focus-player/issues). Não publique dados pessoais, vídeos, caminhos de arquivos ou informações confidenciais em issues; solicite orientação para contato reservado sem incluir esses dados. Esta política será atualizada se o tratamento de dados mudar.
+Last updated / Atualização / Última actualización: 2026-12-15
 
 ## English
 
@@ -29,6 +15,20 @@ Compatible local media playback requires no connection. Network drives, synchron
 Change preferences in Settings. Use Windows reset/uninstall options where available to remove app data; delete PNG snapshots and media separately if desired.
 
 Contact: [FocusPlayer public support](https://github.com/pablopcsantos/focus-player/issues). Do not post personal data, videos, file paths or confidential information in public issues; ask for private contact guidance without including such data. This policy will be updated if data handling changes.
+
+## Português (Brasil)
+
+Responsável: Pablo Phillipe Cândido dos Santos, desenvolvedor independente.
+
+O FocusPlayer reproduz vídeos escolhidos pelo usuário no Windows. Não exige cadastro, não apresenta publicidade e não implementa analytics, telemetria própria, servidor do aplicativo nem envio de vídeos, legendas, preferências ou dados de sessões ao desenvolvedor.
+
+O aplicativo lê os arquivos de vídeo e legendas selecionados para reprodução. QSettings armazena localmente idioma, duração, frase personalizada de encerramento e último diretório escolhido no seletor de vídeos para manter as preferências. Capturas solicitadas pelo usuário são gravadas como PNG em Imagens/FocusPlayer. O código não salva histórico de sessões. Evite informações sensíveis na frase personalizada.
+
+A reprodução de mídia local compatível não exige conexão. Unidades de rede, pastas sincronizadas e referências externas em arquivos multimídia podem envolver serviços de terceiros. Windows, Microsoft Store, GitHub e provedores de armazenamento aplicam suas próprias políticas.
+
+Altere preferências em Configurações. Para remover dados do aplicativo, utilize as opções de redefinição/desinstalação do Windows, quando disponíveis; apague capturas PNG e arquivos de mídia separadamente, se desejar.
+
+Contato: [suporte público do FocusPlayer](https://github.com/pablopcsantos/focus-player/issues). Não publique dados pessoais, vídeos, caminhos de arquivos ou informações confidenciais em issues; solicite orientação para contato reservado sem incluir esses dados. Esta política será atualizada se o tratamento de dados mudar.
 
 ## Español
 
