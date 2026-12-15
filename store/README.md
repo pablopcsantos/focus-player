@@ -6,31 +6,22 @@
 
 Dois arquivos com objetivos diferentes:
 
-- **Para enviar ao Partner Center:** `store-msix` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64.msix`, **sem assinatura**. Não executar nem tentar corrigir com instalação de certificados.
-- **Para testar em seu Windows antes da publicação:** `store-msix-local-test` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64_LOCAL-TEST.msix`, **assinado com certificado temporário de desenvolvimento**. Esse job entrega também **somente a parte pública** `FocusPlayer-LOCAL-TEST-PUBLIC.cer` e instruções `LEIA-ME-TESTE-LOCAL.txt`. Ele não distribui o arquivo secreto PFX ou a chave privada.
+- **Para enviar ao Partner Center:** artefato `FocusPlayer-MSIX-STORE` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64.msix`, **sem assinatura**. Não executar nem tentar corrigir com instalação de certificados.
+- **Para testar em seu Windows antes da publicação:** artefato `FocusPlayer-MSIX-LOCAL-TEST` → `pablopcdsantos.FocusPlayer_1.0.0.0_x64_LOCAL-TEST.msix`, **assinado com certificado temporário de desenvolvimento**. Esse artefato entrega também **somente a parte pública** `FocusPlayer-LOCAL-TEST-PUBLIC.cer` e instruções `LEIA-ME-TESTE-LOCAL.txt`. Ele não distribui o arquivo secreto PFX ou a chave privada.
 
-### Alternativa quando os minutos de CI/CD do GitLab se esgotam
+### Alternativa de assinatura no próprio Windows
 
-Se `store-msix-local-test` aparecer como `ci_quota_exceeded`, o build **não foi executado**. É possível assinar o **MSIX sem assinatura já produzido** no seu próprio Windows, sem recriar o player inteiro:
+Se a compilação ou assinatura no GitHub Actions falhar, é possível assinar localmente o MSIX original já produzido. Baixe os scripts [sign_local_test.ps1](sign_local_test.ps1) e [prepare_local_test_from_unsigned.ps1](prepare_local_test_from_unsigned.ps1), coloque-os ao lado do MSIX original e instale o SignTool x64 do Windows SDK. No Windows PowerShell, execute:
 
-1. Baixe o arquivo MSIX do job `store-msix` que já tenha sido aprovado. No repositório, baixe também `store/sign_local_test.ps1` e `store/prepare_local_test_from_unsigned.ps1`. Coloque os três arquivos **na mesma pasta**, após conferir que vieram do projeto.
-2. Instale as ferramentas de assinatura `SignTool` do **Windows SDK x64** no seu Windows, caso não estejam presentes. A Microsoft documenta a instalação via `winget install --id Microsoft.WindowsSDK.10.0.22621 --accept-source-agreements --accept-package-agreements`.
-3. Abra **Windows PowerShell** na pasta onde estão os scripts e o MSIX original e execute o script, usando o caminho real do arquivo:
+```powershell
+.\prepare_local_test_from_unsigned.ps1 -UnsignedMsixPath ".\pablopcdsantos.FocusPlayer_1.0.0.0_x64.msix"
+```
 
-   ```powershell
-   .\prepare_local_test_from_unsigned.ps1 -UnsignedMsixPath ".\pablopcdsantos.FocusPlayer_1.0.0.0_x64.msix"
-   ```
-
-4. O script recusa pacotes já assinados ou de outra identidade e **não modifica o MSIX original**. Gera `*_LOCAL-TEST.msix` e **somente o certificado público** `FocusPlayer-LOCAL-TEST-PUBLIC.cer`. A chave privada PFX temporária é apagada. **Não há instalação automática de certificados**.
-5. Para instalar o novo arquivo assinado apenas no seu próprio computador, siga as instruções abaixo de importar o `.cer` em **Cert:\LocalMachine\TrustedPeople**. Remova o certificado quando encerrar os testes.
-
-A política de execução do PowerShell pode bloquear scripts baixados da internet: revise a origem e o conteúdo e utilize os controles usuais do Windows para permitir **somente os scripts que reconhece**, sem desativar a verificação de assinaturas MSIX. Caso o Windows SDK ou o PowerShell não estejam disponíveis, prefira enviar o MSIX original ao Partner Center em vez de contornar a segurança.
-
-O GitLab documenta a cota de minutos de execução em https://docs.gitlab.com/ci/pipelines/compute_minutes/. Para reativar a geração automatizada, recarregue os minutos da conta/namespace, utilize seu próprio runner Windows ou aguarde a renovação da cota.
+O script preserva o original, gera uma cópia assinada e um certificado público. Não instala certificados automaticamente. Siga as instruções abaixo. Não altere a segurança do Windows para instalar um MSIX sem assinatura confiável.
 
 ### Instalação de teste no Windows 11 Home
 
-1. Faça download dos artefatos do job **store-msix-local-test** (somente após o job mostrar **success**). Extraia-os e confirme que o MSIX e o certificado `.cer` vieram do mesmo job.
+1. Em [Actions](https://github.com/pablopcsantos/focus-player/actions/workflows/store.yml), faça download de **FocusPlayer-MSIX-LOCAL-TEST** em uma execução concluída com sucesso. Extraia-os e confirme que o MSIX e o certificado `.cer` vieram do mesmo job.
 2. Abra **PowerShell como administrador** e navegue à pasta que contém `FocusPlayer-LOCAL-TEST-PUBLIC.cer`.
 3. Confirme que o certificado foi gerado para o Publisher esperado:
 
@@ -69,7 +60,7 @@ O aplicativo **Focus Player** já possui nome reservado e identidade vinculada a
 - **Package SID (informativo):** consta em `store/identity.json`; não deve entrar no manifesto.
 - **Primeira versão:** `1.0.0.0`.
 
-Para gerar o MSIX de produção, o job `store-msix` utiliza estes valores versionados automaticamente, **sem exigir variáveis GitLab da identidade**. Se alguma variável antiga com nome `FOCUS_STORE_...` estiver configurada e entrar em conflito, o build falha deliberadamente.
+Para gerar o MSIX de produção, o workflow GitHub Actions utiliza estes valores versionados automaticamente, **sem exigir variáveis de identidade do GitHub**. Se alguma variável antiga com nome `FOCUS_STORE_...` estiver configurada e entrar em conflito, o build falha deliberadamente.
 
 
 ## Decisão
@@ -85,9 +76,9 @@ A versão PySide6/Qt com libVLC é **viável tecnicamente** como aplicativo Wind
 3. Incluir, no MSIX, `libvlc.dll`, `libvlccore.dll`, plugins, dependências e arquivos de licença. Não incluir o executável independente `vlc.exe`. A instalação do usuário final não faz downloads nem requer VLC separado.
 4. Gerar ícones de pacote e três idiomas de recursos: `pt-BR`, `es-ES`, `en-US`.
 5. Criar o manifesto clássico x64 `Windows.FullTrustApplication`, apenas `runFullTrust`, com versão `A.B.C.0`, mínimos Windows 10 build 19041 ou Windows 11.
-6. Empacotar via **MakeAppx.exe** do Windows SDK, sem pular a validação semântica; conferir o MSIX e publicar artefato GitLab com checksum.
+6. Empacotar via **MakeAppx.exe** do Windows SDK, sem pular a validação semântica; conferir o MSIX e publicar artefato GitHub Actions com checksum.
 
-A implementação está em `store/prepare_msix.py`, `store/build_msix.ps1`, `store/verify_msix.py` e no job **store-msix**. O job automático **store-preflight** testa manifesto, hashes e organização do pacote com amostras locais. O job **store-msix** é manual e deliberadamente não executa sem a identidade correta.
+A implementação está em `store/prepare_msix.py`, `store/build_msix.ps1`, `store/verify_msix.py` e no workflow `.github/workflows/store.yml`. O job **validate** testa manifesto, hashes, organização do pacote e interface. O job **store-msix** compila no Windows e publica primeiro o pacote original sem assinatura, depois assina uma cópia de teste.
 
 ## Conferência dos dados oficiais no Partner Center
 
@@ -97,13 +88,13 @@ A implementação está em `store/prepare_msix.py`, `store/build_msix.ps1`, `sto
    - `Package/Identity/Publisher` → `FOCUS_STORE_PUBLISHER`;
    - `PublisherDisplayName` → `FOCUS_STORE_PUBLISHER_DISPLAY`.
 3. A primeira versão é `1.0.0.0`. Para publicar atualizações, aumente o número da versão em `store/identity.json` ou defina `FOCUS_STORE_VERSION` (sempre com último campo `0`).
-4. **Não é necessário criar variáveis de identidade no GitLab**: os valores já estão registrados em `store/identity.json`. Não é preciso armazenar certificado privado ou credenciais do Partner Center. O ZIP VideoLAN x64 e seu checksum estão fixados no script; opcionalmente forneça o arquivo no runner Windows usando `FOCUS_VLC_ARCHIVE_PATH`.
+4. **Não é necessário criar variáveis de identidade no GitHub**: os valores já estão registrados em `store/identity.json`. Não é preciso armazenar certificado privado ou credenciais do Partner Center. O ZIP VideoLAN x64 e seu checksum estão fixados no script; opcionalmente forneça o arquivo no runner Windows usando `FOCUS_VLC_ARCHIVE_PATH`.
 
 **Identidade do Focus Player recebida e configurada.** Não reutilizar identidades de outros aplicativos.
 
 ## Job Microsoft Store MSIX
 
-Acesse a última pipeline `main` com testes aprovados e inicie manualmente **store-msix**. Com a identidade versionada e o Windows SDK disponíveis, será criado `dist/Store/<Name>_<Version>_x64.msix`, ainda sem assinatura, **para upload ao Partner Center**; a Store assina após aprovar o pacote.
+Acesse [Actions](https://github.com/pablopcsantos/focus-player/actions/workflows/store.yml) e selecione a última execução da branch `main` ou clique em **Run workflow**. Após os testes e o build bem-sucedidos, baixe o artefato **FocusPlayer-MSIX-STORE**. Com a identidade versionada e o Windows SDK disponíveis, será criado `dist/Store/<Name>_<Version>_x64.msix`, ainda sem assinatura, **para upload ao Partner Center**; a Store assina após aprovar o pacote.
 
 A compilação falha de propósito caso faltem identidade, SDK, runtime VLC validado, licença LGPL ou recursos. O MSIX **não é um arquivo instalável diretamente com duplo clique enquanto estiver sem assinatura**. Para testes locais fora da Store, use um pacote de teste assinado com certificado confiável, sem confundi-lo com a identidade final.
 
@@ -129,4 +120,4 @@ A compilação falha de propósito caso faltem identidade, SDK, runtime VLC vali
 
 ### Teste técnico com identidade sintética (não publicar)
 
-Para verificar os scripts MSIX e o SDK sem o cadastro real, é possível executar `store-msix` com variáveis temporárias `FOCUS_STORE_SMOKE_ONLY=1`, `FOCUS_STORE_IDENTITY_NAME=UnitTests.FocusPlayer`, `FOCUS_STORE_PUBLISHER=CN=Automated Unit Tests`, `FOCUS_STORE_PUBLISHER_DISPLAY=Test Build`. O artefato terá o sufixo `_TEST-ONLY.msix` e **jamais pode ser enviado à Store**. A publicação real exige os identificadores do Focus Player copiados do Partner Center e o teste do pacote assinado.
+O script local `store/build_msix.ps1` ainda aceita o modo de teste sintético `FOCUS_STORE_SMOKE_ONLY=1` com os identificadores UnitTests definidos para testes de desenvolvimento. O workflow principal usa exclusivamente a identidade oficial. Nunca envie um arquivo `_TEST-ONLY.msix` ou `_LOCAL-TEST.msix` ao Partner Center.

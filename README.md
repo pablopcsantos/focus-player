@@ -1,40 +1,42 @@
 # Focus Player
 
-Um reprodutor de vídeo para Windows 11/10 x64 com **interface escura em Qt/PySide6**, reprodução libVLC e concentração em tela cheia **sempre no primeiro plano**. Há apenas um tipo de sessão — sem seletor de modos.
+Reprodutor de vídeos locais para Windows 10/11 x64, com interface escura Qt/PySide6 e libVLC. Durante a sessão, o vídeo ocupa a tela inteira e a janela permanece sempre acima das janelas comuns para reduzir distrações.
 
-## Instalação para teste
+**Repositório oficial:** [pablopcsantos/focus-player](https://github.com/pablopcsantos/focus-player). O desenvolvimento e a compilação agora utilizam o GitHub e GitHub Actions. A identidade do produto na Microsoft Store permanece a mesma.
 
-Baixe o artefato do job `modern-package` da última pipeline `main` e extraia `FocusPlayer-Modern-Qt-Preview.zip`. A prévia inclui `Iniciar-FocusPlayer-Moderno.cmd` e requer Python 3.11+ x64 e VLC 3.x x64 instalados. O script prepara um ambiente virtual e instala PySide6 e python-vlc nele. A primeira execução necessita de internet. No job opcional `modern-windows-exe`, o GitLab pode gerar `FocusPlayer-Modern.exe`, que não exige Python instalado, mas ainda exige VLC x64.
+## Testar o programa
+
+Abra [Actions](https://github.com/pablopcsantos/focus-player/actions/workflows/store.yml), selecione uma execução concluída da branch `main` e baixe o artefato desejado (é necessário estar conectado ao GitHub). O ZIP externo deve ser extraído antes de usar seus arquivos.
+
+| Artefato | Finalidade |
+| --- | --- |
+| `FocusPlayer-MSIX-LOCAL-TEST` | Instalar em seu PC de testes. Inclui MSIX assinado, certificado público temporário, instruções e SHA-256. |
+| `FocusPlayer-MSIX-STORE` | Enviar ao Partner Center. MSIX sem assinatura; não é instalável diretamente. |
+| `FocusPlayer-Source-Preview` | Prévia de código com iniciador e captura de interface; requer Python 3.11+ x64 e VLC 3.x x64 instalados. |
+
+Para testar o MSIX, siga o arquivo `LEIA-ME-TESTE-LOCAL.txt` do próprio artefato. O certificado deve ser confiado somente em **Pessoas Confiáveis do Computador Local**, no computador de testes. Não use o arquivo de teste para publicação. Ambos os MSIX incluem o motor VLC e o runtime Python/Qt, sem instalação separada dessas dependências. O erro 0x800B010A ao abrir o MSIX da Store é esperado enquanto estiver sem assinatura confiável.
 
 ## Funcionamento
 
-- Janela de abertura pequena, com **Abrir vídeo**, **Duração**, **Iniciar** e **Configurações**.
-- Ao iniciar vídeo: tela cheia e janela sempre no topo das janelas comuns (`Qt.WindowStaysOnTopHint`).
-- A duração configurada (0–240 min) é uma **meta de tempo efetivamente assistido**. Pausas não contam; a reprodução prossegue até o vídeo terminar, independentemente de a meta ter sido alcançada. Zero desativa a meta.
-- Para encerrar antes do final, o usuário deve **digitar exatamente a frase longa** definida em Configurações. Colagem pelo campo de confirmação é bloqueada; cancelar volta à sessão.
-- Pausar durante a reprodução solicita confirmação. Pode rever segmentos já assistidos, mas não avançar para partes ainda não vistas.
-- Controles de vídeo: velocidade 0,25x–4x, linha do tempo, volume 0–200%, silenciar, selecionar faixas de áudio/legendas, legendas externas, proporção e captura de quadro.
-- **Idiomas:** Português (Brasil), Español e English, selecionáveis em **Configurações**; preferência salva localmente e frase padrão adaptada ao idioma. Frases personalizadas são preservadas.
+- Abertura compacta com Abrir vídeo, Duração, Iniciar e Configurações, sem seleção de modos nem histórico.
+- Tela cheia sempre em primeiro plano durante a sessão. Retorno à janela compacta ao terminar.
+- Duração (0–240 minutos) é apenas uma meta de tempo assistido; pausas não contam. Zero desativa a meta e atingir a meta não termina o vídeo.
+- Confirmação para pausar e digitação exata, sem colagem, de uma frase editável de 40–500 caracteres para sair antes do fim.
+- Revisão de segmentos já vistos, velocidade 0,25–4x, volume 0–200%, mudo, faixa de áudio, legendas externas, proporção e captura de quadro.
+- Idiomas Português (Brasil), Español e English. Preferências armazenadas localmente; frases personalizadas são preservadas.
 
-## Importante sobre a concentração
+O primeiro plano é uma barreira visual, não um bloqueio do Windows. Outros aplicativos podem continuar em execução e telas de segurança ou outras janelas prioritárias podem se sobrepor. Ctrl+Alt+Del e a recuperação do sistema permanecem disponíveis.
 
-A janela sempre no topo é uma barreira **visual**, não um controle de segurança do Windows. Pode haver outras janelas topmost, telas de sistema ou mecanismos de recuperação que se sobreponham. O Focus Player **não impede o lançamento de aplicativos** nem bloqueia `Ctrl+Alt+Del`, o Gerenciador de Tarefas ou outros mecanismos de recuperação. Não deve ser usado como quiosque seguro.
+## Compilação e publicação
 
-## Código enxuto
+O workflow [Focus Player - Microsoft Store](.github/workflows/store.yml) executa testes de domínio, manifesto, interface Qt offscreen, empacotamento Windows x64 com PyInstaller onedir e MakeAppx e verificação da assinatura do pacote de teste. É acionado por push em main ou manualmente em Actions > Run workflow. O MSIX de produção é preservado antes de assinar uma cópia separada. Nenhuma chave privada é distribuída.
 
-O repositório mantém **somente** o frontend Qt/libVLC: `modern/`, `focus_modern.py`, `scripts/` (ícone, testes e empacotamento), `tests/`, `assets/focus-player.svg`, documentação e CI. Os protótipos antigos Win32, desktop isolado, Job Objects, scripts AppLocker, Shell Launcher, quiosque, MSIX e as rotas de compilação correspondentes foram excluídos da versão principal; permanecem recuperáveis no histórico Git.
+A identidade oficial e a versão inicial `1.0.0.0` estão em [store/identity.json](store/identity.json). A migração não altera o PFN nem exige uma nova reserva no Partner Center. Para atualizações, incremente a versão (último campo 0).
 
-O ícone SVG possui anel `#D7F178`, fundo grafite `#151922` e triângulo reduzido centrado em (128,128). A CI gera o ICO com sete tamanhos para ZIP/EXE.
+**Publicação ainda pendente:** teste do MSIX instalado sem VLC separado, avaliação de licenças Qt/libVLC e plugins, WACK, capturas reais, privacidade e submissão ao Partner Center. Os artefatos de CI não equivalem a uma aprovação da Microsoft. Leia [o guia de publicação e teste](store/README.md).
 
-Mais detalhes em `modern/README.md` e `docs/GUI-FOCUS-DARK.md`. Informações de bibliotecas e licenças em `docs/LICENCAS-E-DISTRIBUICAO.md`.
+## Estrutura
 
+`modern/` (player Qt, tradução e regras de foco), `assets/` (ícone), `scripts/` (empacotamento/testes), `store/` (MSIX, identidade, listagem e assinatura local), `tests/` e `.github/workflows/` (CI). Os mecanismos de isolamento Win32 e as antigas políticas de bloqueio não fazem parte desta implementação. O histórico Git foi preservado.
 
-## Preparação para Microsoft Store
-
-A estrutura para gerar **MSIX offline** foi adicionada em `store/`. O job `store-preflight` testa a estrutura, e `store-msix` constrói o MSIX no Windows com a identidade **real do Focus Player**, após fornecer os valores correspondentes ao Partner Center e a soma SHA-256 oficial do VLC. **O app ainda não foi submetido, assinado ou certificado pela Microsoft.** Consulte [store/README.md](store/README.md).
-
-
-
-## Teste de MSIX no Windows
-
-O MSIX para upload no Partner Center é **intencionalmente sem assinatura** e falha na instalação direta (por exemplo, 0x800B010A). Para testar antes da certificação, use o novo job `store-msix-local-test`, que produz o MSIX assinado temporariamente e um certificado **público** `.cer` para confiar apenas no PC de testes. Veja `store/README.md`. Não altere as configurações de segurança do Windows para instalar o pacote de produção sem assinatura.
+Documentação: [interface](docs/GUI-FOCUS-DARK.md), [código Qt](modern/README.md), [licenças](docs/LICENCAS-E-DISTRIBUICAO.md), [privacidade (rascunho)](docs/PRIVACIDADE.md).

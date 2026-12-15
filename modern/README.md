@@ -28,6 +28,6 @@ Toda sessão ocupa tela cheia e fica no topo das janelas comuns. A meta de dura�
 - `theme.py` e `icons.py` — interface grafite/lima e ícones vetoriais
 - `windows.py` — título escuro via DWM quando disponível
 
-Pipeline GitLab: `modern-static`, `modern-gui-smoke`, `modern-package` e compilação EXE Windows opcional `modern-windows-exe`. A validação offscreen não substitui um teste de reprodução real no Windows 11 Home.
+GitHub Actions: [workflow de compilação e publicação](../.github/workflows/store.yml), com testes automatizados, prévia de código e dois artefatos MSIX separados (Store e teste local). A compilação EXE avulsa permanece disponível pelo script local. A validação offscreen não substitui um teste de reprodução real no Windows 11 Home.
 
 Licenças PySide6/Qt e libVLC devem ser observadas antes de distribuição pública.

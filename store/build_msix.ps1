@@ -144,7 +144,7 @@ DO NOT upload this signed MSIX to Partner Center and DO NOT distribute it
 to the public. Production Store submissions use the unsigned MSIX artifact.
 
 Only on a computer you control, after confirming the files came from the
-Focus Player GitLab pipeline:
+Focus Player GitHub Actions workflow:
 
 1. Open Windows PowerShell as Administrator.
 2. Navigate to the folder where the artifacts were extracted.

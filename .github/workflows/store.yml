@@ -1,0 +1,162 @@
+name: Focus Player - Microsoft Store
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: focus-player-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Tests and source preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Static and domain tests
+        run: |
+          python -m compileall -q modern focus_modern.py scripts store
+          python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Qt runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libglib2.0-0t64 libdbus-1-3 libxkbcommon0 libfreetype6 libfontconfig1 libx11-6 libxrender1
+          python -m pip install --disable-pip-version-check -r modern/requirements.txt
+      - name: Qt interface smoke test
+        run: python -m scripts.smoke_modern_gui
+      - name: Source preview
+        run: |
+          python scripts/build_icon.py
+          python scripts/package_modern.py
+          python scripts/verify_modern.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FocusPlayer-Source-Preview
+          path: |
+            dist/FocusPlayer-Modern-Qt-Preview.zip
+            dist/SHA256SUMS-modern.txt
+            dist/FocusPlayer-Modern-Preview.png
+          if-no-files-found: error
+          retention-days: 30
+
+  store-msix:
+    name: Windows x64 MSIX and local test
+    needs: validate
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install Python runtime dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r modern/requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw "pip failed" }
+      - name: Windows Qt smoke test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m scripts.smoke_modern_gui
+      - name: Build unsigned Store MSIX with embedded VLC
+        run: |
+          $env:FOCUS_STORE_SMOKE_ONLY = "0"
+          $env:FOCUS_STORE_LOCAL_TEST_ONLY = "0"
+          .\store\build_msix.ps1
+      - name: Isolate production artifact
+        run: |
+          $packages = @(Get-ChildItem -LiteralPath "dist/Store" -Filter "*.msix" -File)
+          if ($packages.Count -ne 1 -or $packages[0].Name -match "_TEST-ONLY|_LOCAL-TEST") {
+            throw "Expected exactly one production MSIX."
+          }
+          $package = $packages[0]
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            if ($zip.GetEntry("AppxSignature.p7x")) { throw "Store artifact must be unsigned." }
+          } finally { $zip.Dispose() }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FocusPlayer-MSIX-STORE
+          path: |
+            dist/Store/*.msix
+            dist/Store/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+      - name: Sign a separate local-test copy
+        run: |
+          $original = @(Get-ChildItem -LiteralPath "dist/Store" -Filter "*.msix" -File)
+          if ($original.Count -ne 1) { throw "Expected one original MSIX" }
+          $originalHash = (Get-FileHash -Algorithm SHA256 $original[0].FullName).Hash
+          New-Item -ItemType Directory -Path "dist/LocalTest" -Force | Out-Null
+          $copy = Join-Path (Resolve-Path "dist/LocalTest").Path $original[0].Name
+          Copy-Item -LiteralPath $original[0].FullName -Destination $copy
+          .\store\prepare_local_test_from_unsigned.ps1 -UnsignedMsixPath $copy
+          Remove-Item -LiteralPath $copy
+          $signed = @(Get-ChildItem -LiteralPath "dist/LocalTest" -Filter "*_LOCAL-TEST.msix" -File)
+          if ($signed.Count -ne 1) { throw "Missing signed test package" }
+          if ((Get-FileHash -Algorithm SHA256 $original[0].FullName).Hash -ne $originalHash) {
+            throw "Original Store package changed during signing."
+          }
+          $identity = Get-Content -Raw -Encoding UTF8 store/identity.json | ConvertFrom-Json
+          python -m store.verify_msix --msix "$($signed[0].FullName)" --identity-name "$($identity.package_identity_name)" --publisher "$($identity.package_identity_publisher)" --version "$($identity.default_version)"
+          if ($LASTEXITCODE -ne 0) { throw "Signed package validation failed" }
+          $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path "dist/LocalTest/FocusPlayer-LOCAL-TEST-PUBLIC.cer").Path)
+          $zip = [IO.Compression.ZipFile]::OpenRead($signed[0].FullName)
+          try {
+            if (-not $zip.GetEntry("AppxSignature.p7x")) { throw "Missing MSIX signature." }
+          } finally { $zip.Dispose() }
+          # Verify on this disposable runner only; remove the public cert immediately.
+          $trusted = "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)"
+          $alreadyTrusted = Test-Path -LiteralPath $trusted
+          try {
+            if (-not $alreadyTrusted) {
+              Import-Certificate -FilePath "dist/LocalTest/FocusPlayer-LOCAL-TEST-PUBLIC.cer" -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
+            }
+            $sdk = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+            $signtool = Get-ChildItem -LiteralPath $sdk -Recurse -Filter signtool.exe -File |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $signtool) { throw "SignTool not found" }
+            & $signtool.FullName verify /pa /v "$($signed[0].FullName)"
+            if ($LASTEXITCODE -ne 0) { throw "Signature verification failed" }
+          } finally {
+            if (-not $alreadyTrusted -and (Test-Path -LiteralPath $trusted)) {
+              Remove-Item -LiteralPath $trusted -Force
+            }
+          }
+          $hashes = foreach ($file in @($signed[0], (Get-Item "dist/LocalTest/FocusPlayer-LOCAL-TEST-PUBLIC.cer"))) {
+            "$( (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant() )  $($file.Name)"
+          }
+          $hashes | Set-Content -Encoding ASCII "dist/LocalTest/SHA256SUMS.txt"
+          Copy-Item -LiteralPath "store/LEIA-ME-TESTE-LOCAL.txt" -Destination "dist/LocalTest/"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FocusPlayer-MSIX-LOCAL-TEST
+          path: |
+            dist/LocalTest/*_LOCAL-TEST.msix
+            dist/LocalTest/FocusPlayer-LOCAL-TEST-PUBLIC.cer
+            dist/LocalTest/LEIA-ME-TESTE-LOCAL.txt
+            dist/LocalTest/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

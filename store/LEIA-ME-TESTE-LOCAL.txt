@@ -1,0 +1,24 @@
+FOCUS PLAYER — TESTE LOCAL APENAS
+
+NÃO envie este pacote à Microsoft Store. O artefato FocusPlayer-MSIX-STORE é
+separado e contém o MSIX sem assinatura para o Partner Center.
+
+1. Extraia todo o artefato LOCAL-TEST em uma pasta. Confirme a origem no
+   repositório https://github.com/pablopcsantos/focus-player e compare os
+   hashes SHA-256 com SHA256SUMS.txt.
+2. Em Windows PowerShell como administrador, navegue até essa pasta.
+3. Confira o certificado e anote sua impressão digital:
+   $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path .\FocusPlayer-LOCAL-TEST-PUBLIC.cer).Path)
+   $cert.Subject
+   $cert.Thumbprint
+   O Subject deve ser CN=A3E973B8-1411-4314-B754-F3DADD99C070.
+4. Somente em seu computador de testes, confie no certificado público:
+   Import-Certificate -FilePath ".\FocusPlayer-LOCAL-TEST-PUBLIC.cer" -CertStoreLocation "Cert:\LocalMachine\TrustedPeople"
+5. Feche o PowerShell elevado e abra o arquivo *_LOCAL-TEST.msix.
+   Não é necessário instalar Python ou VLC.
+6. Ao finalizar, desinstale o aplicativo e remova somente esse certificado
+   (pela impressão digital) em certlm.msc > Pessoas Confiáveis > Certificados.
+
+O certificado autoassinado é temporário (30 dias). Cada execução cria um
+certificado novo. Nunca importe em TrustedRoot ou desative a verificação de
+assinatura. Não compartilhe o pacote de teste como versão pública.
