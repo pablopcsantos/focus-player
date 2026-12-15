@@ -136,7 +136,7 @@ jobs:
             throw "Original Store package changed during signing."
           }
           $identity = Get-Content -Raw -Encoding UTF8 store/identity.json | ConvertFrom-Json
-          python -m store.verify_msix --msix "$($signed[0].FullName)" --identity-name "$($identity.package_identity_name)" --publisher "$($identity.package_identity_publisher)" --version "$($identity.default_version)"
+          python -m store.verify_msix --msix "$($signed[0].FullName)" --identity-name "$($identity.package_identity_name)" --publisher "$($identity.package_identity_publisher)" --version "$($identity.default_version)" --display-name "$($identity.package_display_name)" --publisher-display-name "$($identity.publisher_display_name)"
           if ($LASTEXITCODE -ne 0) { throw "Signed package validation failed" }
           $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path "dist/LocalTest/FocusPlayer-LOCAL-TEST-PUBLIC.cer").Path)
           $zip = [IO.Compression.ZipFile]::OpenRead($signed[0].FullName)

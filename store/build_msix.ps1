@@ -26,6 +26,7 @@ if ($smokeOnly) {
     $identityName = Need "FOCUS_STORE_IDENTITY_NAME"
     $publisher = Need "FOCUS_STORE_PUBLISHER"
     $publisherDisplay = Need "FOCUS_STORE_PUBLISHER_DISPLAY"
+    $displayName = "FocusPlayer"
     if (-not $identityName.StartsWith("UnitTests.")) {
         throw "Smoke build must use UnitTests.* identity, never a real Partner Center identity."
     }
@@ -37,6 +38,8 @@ if ($smokeOnly) {
     $identityName = [string]$storeIdentity.package_identity_name
     $publisher = [string]$storeIdentity.package_identity_publisher
     $publisherDisplay = [string]$storeIdentity.publisher_display_name
+    $displayName = [string]$storeIdentity.package_display_name
+    if ([string]::IsNullOrWhiteSpace($displayName)) { throw "Missing package_display_name: use the exact reserved Store name." }
     if ($identityName -ne "pablopcdsantos.FocusPlayer" -or $publisher -ne "CN=A3E973B8-1411-4314-B754-F3DADD99C070") {
         throw "Unexpected product identity; verify store/identity.json against Partner Center."
     }
@@ -101,7 +104,7 @@ if ($licenseHash -ne "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab03
 }
 
 Write-Host "Staging offline desktop MSIX..."
-python -m store.prepare_msix --lgpl-license "$lgplFile" --exe-dir "dist/FocusPlayer" --vlc-zip "$archive" --vlc-sha256 "$vlcHash" --staging "$stage" --identity-name "$identityName" --publisher "$publisher" --publisher-display-name "$publisherDisplay" --version "$version"
+python -m store.prepare_msix --lgpl-license "$lgplFile" --exe-dir "dist/FocusPlayer" --vlc-zip "$archive" --vlc-sha256 "$vlcHash" --staging "$stage" --identity-name "$identityName" --publisher "$publisher" --publisher-display-name "$publisherDisplay" --version "$version" --display-name "$displayName"
 if ($LASTEXITCODE -ne 0) { throw "MSIX staging failed" }
 
 # Collect third-party notices and actual staged-file inventory.
@@ -130,7 +133,7 @@ $dest = Join-Path $storeOutput ("{0}_{1}_x64{2}.msix" -f $identityName, $version
 Write-Host "Packing MSIX with $($makeAppx.FullName)"
 & $makeAppx.FullName pack /d "$stage" /p "$dest" /o
 if ($LASTEXITCODE -ne 0) { throw "MakeAppx semantic packaging validation failed" }
-python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version"
+python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version" --display-name "$displayName" --publisher-display-name "$publisherDisplay"
 if ($LASTEXITCODE -ne 0) { throw "MSIX validation failed" }
 
 if ($localTest) {
@@ -138,7 +141,7 @@ if ($localTest) {
     & "$PSScriptRoot\sign_local_test.ps1" -PackagePath "$dest" -Publisher "$publisher" -PublicCertificatePath "$publicCert"
     if (-not (Test-Path -LiteralPath $publicCert)) { throw "Missing PUBLIC test certificate." }
     # Validate signed output too, preserving the version/identity in Partner Center.
-    python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version"
+    python -m store.verify_msix --msix "$dest" --identity-name "$identityName" --publisher "$publisher" --version "$version" --display-name "$displayName" --publisher-display-name "$publisherDisplay"
     if ($LASTEXITCODE -ne 0) { throw "Signed MSIX validation failed" }
     @'
 FOCUS PLAYER — MSIX LOCAL TEST ONLY

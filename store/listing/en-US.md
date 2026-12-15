@@ -1,6 +1,6 @@
 # Microsoft Store — en-US
 
-**Name:** Focus Player
+**Name:** FocusPlayer (confirm reserved spelling in Partner Center)
 
 **Short description:** A focused video player for study sessions.
 

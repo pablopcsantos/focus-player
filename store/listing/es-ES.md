@@ -1,6 +1,6 @@
 # Microsoft Store — es-ES
 
-**Nombre:** Focus Player
+**Nombre:** FocusPlayer (confirmar grafía reservada en Partner Center)
 
 **Descripción breve:** Reproductor de vídeo para estudiar con menos distracciones.
 

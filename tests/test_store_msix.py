@@ -29,17 +29,23 @@ class StoreManifestTests(unittest.TestCase):
         self.assertEqual(identity["publisher_display_name"], "pablopcdsantos")
         self.assertEqual(identity["package_family_name"], "pablopcdsantos.FocusPlayer_hs8prrfh4q9y2")
         self.assertEqual(identity["package_sid"], "S-1-15-2-2773707184-3770864893-1275656492-4243042960-2144263872-2037831866-281401886")
-        self.assertEqual(identity["default_version"], "1.0.0.0")
+        self.assertEqual(identity["default_version"], "1.0.1.0")
+        self.assertEqual(identity["package_display_name"], "FocusPlayer")
         manifest = ET.fromstring(make_manifest(
             identity["package_identity_name"],
             identity["package_identity_publisher"],
             identity["publisher_display_name"],
             identity["default_version"],
+            identity["package_display_name"],
         ))
         expected = manifest.find("{" + FOUNDATION + "}Identity")
         self.assertEqual(expected.get("Name"), identity["package_identity_name"])
         self.assertEqual(expected.get("Publisher"), identity["package_identity_publisher"])
         self.assertEqual(expected.get("Version"), identity["default_version"])
+        ns = {"m": FOUNDATION, "uap": UAP}
+        self.assertEqual(manifest.findtext("m:Properties/m:DisplayName", namespaces=ns), identity["package_display_name"])
+        self.assertEqual(manifest.find("m:Applications/m:Application/uap:VisualElements", ns).get("DisplayName"), identity["package_display_name"])
+        self.assertEqual([x.get("Name") for x in manifest.findall("m:Dependencies/m:TargetDeviceFamily", ns)], ["Windows.Desktop"])
 
     def test_local_test_signature_not_used_for_store_submission(self):
         build = Path("store/build_msix.ps1").read_text(encoding="utf-8")
@@ -167,7 +173,11 @@ class StoreOfflinePackageTests(unittest.TestCase):
                 if path.is_file():
                     archive.write(path, path.relative_to(stage).as_posix())
             archive.writestr("AppxBlockMap.xml", "test")
-        check(msix, NAME, PUBLISHER, VERSION)
+        check(msix, NAME, PUBLISHER, VERSION, "FocusPlayer", DISPLAY)
+        with self.assertRaisesRegex(ValueError, "DisplayName"):
+            check(msix, NAME, PUBLISHER, VERSION, "Focus Player", DISPLAY)
+        with self.assertRaisesRegex(ValueError, "PublisherDisplayName"):
+            check(msix, NAME, PUBLISHER, VERSION, "FocusPlayer", "Other publisher")
 
     def test_rejects_bad_hash_without_writing_staging(self):
         stage = self.root / "failed"

@@ -115,8 +115,10 @@ def copy_vlc_runtime(vlc_archive: Path, destination: Path) -> list[str]:
 
 
 def make_manifest(name: str, publisher: str, publisher_display: str,
-                  version: str, display_name: str = "Focus Player") -> bytes:
+                  version: str, display_name: str = "FocusPlayer") -> bytes:
     validate_identity(name, publisher, publisher_display, version)
+    if not display_name or display_name != display_name.strip() or len(display_name) > 256:
+        raise ValueError("Use the exact reserved Store display name")
     pkg = ET.Element(q(FOUNDATION, "Package"), {"IgnorableNamespaces": "uap10"})
     ET.SubElement(pkg, q(FOUNDATION, "Identity"), {
         "Name": name, "Publisher": publisher, "Version": version,
@@ -170,7 +172,8 @@ def build_assets(directory: Path) -> None:
 
 def prepare(exe_dir: Path, vlc_zip: Path, expected_sha256: str,
             staging: Path, name: str, publisher: str, publisher_display: str,
-            version: str, lgpl_file: Path | None = None) -> dict:
+            version: str, lgpl_file: Path | None = None,
+            display_name: str = "FocusPlayer") -> dict:
     validate_identity(name, publisher, publisher_display, version)
     if not exe_dir.is_dir() or not (exe_dir / "FocusPlayer.exe").is_file():
         raise ValueError("Build PyInstaller --onedir with FocusPlayer.exe first")
@@ -190,7 +193,7 @@ def prepare(exe_dir: Path, vlc_zip: Path, expected_sha256: str,
         raise ValueError("Complete libVLC LGPL-2.1 COPYING.LIB license is mandatory")
     build_assets(staging / "Assets")
     (staging / "AppxManifest.xml").write_bytes(
-        make_manifest(name, publisher, publisher_display, version)
+        make_manifest(name, publisher, publisher_display, version, display_name)
     )
     # License notice for redistributed VLC/Qt components.
     (staging / "THIRD-PARTY-NOTICES.txt").write_text(
@@ -218,11 +221,13 @@ def main() -> None:
     ap.add_argument("--identity-name", required=True)
     ap.add_argument("--publisher", required=True)
     ap.add_argument("--publisher-display-name", required=True)
-    ap.add_argument("--version", default="1.0.0.0")
+    ap.add_argument("--display-name", required=True, help="Exact reserved name in Partner Center")
+    ap.add_argument("--version", required=True)
     args = ap.parse_args()
     summary = prepare(args.exe_dir, args.vlc_zip, args.vlc_sha256,
                       args.staging, args.identity_name, args.publisher,
-                      args.publisher_display_name, args.version, args.lgpl_license)
+                      args.publisher_display_name, args.version, args.lgpl_license,
+                      args.display_name)
     for key, value in summary.items():
         print(f"{key}={value}")
 

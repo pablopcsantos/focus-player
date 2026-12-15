@@ -36,7 +36,7 @@ O primeiro plano é uma barreira visual, não um bloqueio do Windows. Outros apl
 
 O workflow [Focus Player - Microsoft Store](.github/workflows/store.yml) executa testes de domínio, manifesto, interface Qt offscreen, empacotamento Windows x64 com PyInstaller onedir e MakeAppx e verificação da assinatura do pacote de teste. É acionado por push em main ou manualmente em Actions > Run workflow. O MSIX de produção é preservado antes de assinar uma cópia separada. Nenhuma chave privada é distribuída.
 
-A identidade oficial e a versão inicial `1.0.0.0` estão em [store/identity.json](store/identity.json). A migração não altera o PFN nem exige uma nova reserva no Partner Center. Para atualizações, incremente a versão (último campo 0).
+A identidade oficial e a versão candidata `1.0.1.0` estão em [store/identity.json](store/identity.json). O DisplayName do MSIX foi ajustado para `FocusPlayer` (sem espaço) após a rejeição de `Focus Player`; confirme a grafia reservada no Partner Center. Apenas Windows 10/11 Desktop x64 é suportado.
 
 **Situação:** os testes automatizados e o empacotamento Windows do workflow de identidade visual foram concluídos com sucesso. O autor relatou sucesso no teste local do Windows (sem detalhar cada cenário ou a presença de VLC externo). **Publicação ainda pendente:** confirmação de reprodução sem VLC separado, avaliação de licenças Qt/libVLC e plugins, WACK, capturas reais, privacidade e submissão ao Partner Center. Os artefatos de CI não equivalem a uma aprovação da Microsoft. Leia [o guia de publicação e teste](store/README.md).
 
