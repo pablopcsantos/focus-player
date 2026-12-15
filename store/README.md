@@ -98,6 +98,10 @@ Acesse [Actions](https://github.com/pablopcsantos/focus-player/actions/workflows
 
 A compilação falha de propósito caso faltem identidade, SDK, runtime VLC validado, licença LGPL ou recursos. O MSIX **não é um arquivo instalável diretamente com duplo clique enquanto estiver sem assinatura**. Para testes locais fora da Store, use um pacote de teste assinado com certificado confiável, sem confundi-lo com a identidade final.
 
+## Artes da listagem
+
+Baixe `FocusPlayer-Store-Art` em Actions. O ícone 300×300 e as artes hero Full HD/4K estão preparados para a listagem. O [guia de artes](ARTES.md) detalha o envio e as capturas reais ainda necessárias. Não é necessário criar arte de jogos, Xbox ou HoloLens.
+
 ## Testes e revisão pré-publicação obrigatórios
 
 - Instalar **através da Microsoft Store ou de MSIX de testes assinado** em Windows 11 Home limpo, **sem VLC instalado**. Verificar que a reprodução com libVLC embarcada e plugins funciona offline com MP4/H.264, MKV, áudio, legendas e controle de velocidade.
@@ -105,7 +109,7 @@ A compilação falha de propósito caso faltem identidade, SDK, runtime VLC vali
 - Executar o **Windows App Certification Kit** no pacote real e corrigir erros relevantes. Avaliar acessibilidade (teclado, Narrador, DPI e alto contraste) e restauração segura da janela.
 - Revisar **licenças de componentes Qt/PySide6, libVLC e codecs/plugins**, incluindo avisos, fontes e obrigações de relink LGPL. O documento `THIRD-PARTY-NOTICES.txt` é ponto de partida, **não prova de conformidade jurídica**.
 - Preparar pelo menos uma **captura real** do aplicativo em PNG para a listagem, de desktop 1366 × 768 ou maior. As capturas do job GUI headless de 535 × 255 não atendem a esse propósito e não devem ser esticadas artificialmente.
-- Inserir as descrições de `store/listing/`, classificação indicativa e requisitos de sistema no Partner Center. Disponibilizar política de privacidade em URL pública caso aplicável; consulte `docs/PRIVACIDADE.md`.
+- Inserir as descrições de `store/listing/`, classificação indicativa e requisitos de sistema no Partner Center. Disponibilizar política de privacidade em URL pública (obrigatória para aplicativos desktop Win32 empacotados); consulte `docs/PRIVACIDADE.md`.
 - A função sempre no topo **não impede a execução de outros programas**; não afirmar o contrário na descrição de loja.
 - Só enviar para certificação após testes com a instalação completa, não apenas com o player executado a partir do repositório.
 

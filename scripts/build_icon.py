@@ -12,7 +12,8 @@ import zlib
 
 
 BASE = (21, 25, 34)       # #151922 · Qt panel
-SHADOW = (48, 60, 50)     # #303C32 · teal-graphite ring backing
+BORDER = (65, 74, 87)    # #414A57 · subtle outline
+INNER = (17, 23, 32)     # #111720 · center
 ACCENT = (215, 241, 120) # #D7F178 · Qt accent
 PLAY = (242, 243, 245)   # #F2F3F5 · Qt text
 
@@ -28,23 +29,44 @@ def in_triangle(x, y):
     return (d1 >= 0 and d2 >= 0 and d3 >= 0) or (d1 <= 0 and d2 <= 0 and d3 <= 0)
 
 
+def gradient(x, y, first, middle, last):
+    t = min(1.0, max(0.0, (x+y)/512))
+    a, b, k = (first, middle, t*2) if t <= .5 else (middle, last, (t-.5)*2)
+    return tuple(round(p+(q-p)*k) for p, q in zip(a, b))
+
+
+def distance_to_segment(x, y, a, b):
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx-ax, by-ay
+    t = max(0.0, min(1.0, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
+    return math.hypot(x-ax-t*dx, y-ay-t*dy)
+
+
 def sample(x, y):
     if x < 9 or x >= 247 or y < 9 or y >= 247:
         return 0, 0, 0, 0
-    # Rounded 238x238 dark rectangle, radius 52 (matching SVG).
+    # Outer rounded rectangle and 3px outline, matching the vector master.
     px = min(max(x, 61), 195)
     py = min(max(y, 61), 195)
-    if (px-x)**2 + (py-y)**2 > 52**2:
+    edge = math.hypot(px-x, py-y)
+    if edge > 52:
         return 0, 0, 0, 0
-
-    color = BASE
+    if edge >= 49:
+        color = BORDER
+    else:
+        color = gradient(x, y, (40, 49, 61), BASE, (13, 17, 25))
     radius = math.hypot(x-128, y-128)
-    if abs(radius-81) <= 11:
-        color = SHADOW
-    if abs(radius-81) <= 9:
-        color = ACCENT
-    if in_triangle(x,y):
-        color = PLAY
+    if radius < 71:
+        color = INNER
+    elif radius <= 91:
+        color = gradient(x, y, (239, 251, 191), ACCENT, (165, 212, 93))
+    # 2px rounded outline gives the deliberately small triangle crisp edges.
+    if radius < 43:
+        vertices = ((112, 98), (160, 128), (112, 158))
+        if in_triangle(x,y) or any(distance_to_segment(x,y,a,b) <= 1
+                for a,b in zip(vertices, vertices[1:]+vertices[:1])):
+            color = PLAY
     return *color, 255
 
 

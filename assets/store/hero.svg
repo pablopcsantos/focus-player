@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+ <defs>
+   <radialGradient id="bg" cx="50%" cy="40%" r="76%"><stop offset="0" stop-color="#2C4033"/><stop offset=".44" stop-color="#19262C"/><stop offset="1" stop-color="#090D14"/></radialGradient>
+   <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D7F178" stop-opacity=".12"/><stop offset=".5" stop-color="#809E7A" stop-opacity=".035"/><stop offset="1" stop-color="#D7F178" stop-opacity=".015"/></linearGradient>
+   <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B5DD76" stop-opacity=".5"/><stop offset=".55" stop-color="#647D69" stop-opacity=".12"/><stop offset="1" stop-color="#B5DD76" stop-opacity=".03"/></linearGradient>
+   <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="256" y2="256"><stop offset="0" stop-color="#28313D"/><stop offset=".5" stop-color="#151922"/><stop offset="1" stop-color="#0D1119"/></linearGradient>
+   <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="256" y2="256"><stop offset="0" stop-color="#EFFBBF"/><stop offset=".5" stop-color="#D7F178"/><stop offset="1" stop-color="#A5D45D"/></linearGradient>
+   <radialGradient id="glow"><stop offset="0" stop-color="#D7F178" stop-opacity=".22"/><stop offset="1" stop-color="#D7F178" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="1920" height="1080" fill="url(#bg)"/>
+ <ellipse cx="960" cy="440" rx="740" ry="550" fill="url(#glow)"/>
+ <!-- Expanding planes: abstract focus and a single central signal, not an app mockup. -->
+ <g transform="translate(960 450) rotate(-17)" fill="url(#beam)" stroke="url(#edge)">
+   <rect x="-1020" y="-485" width="2040" height="970" rx="86" stroke-width="2"/>
+   <rect x="-816" y="-382" width="1632" height="764" rx="72" stroke-width="2"/>
+   <rect x="-612" y="-291" width="1224" height="582" rx="58" stroke-width="2"/>
+ </g>
+ <g transform="translate(960 450)" fill="none" stroke="#D7F178">
+   <circle r="363" stroke-opacity=".11" stroke-width="1.5"/>
+   <circle r="321" stroke-opacity=".19" stroke-width="1.5" stroke-dasharray="3 12"/>
+   <circle r="286" stroke-opacity=".22" stroke-width="2"/>
+   <path d="M-286 0 A286 286 0 0 1 -143 -247.68 M286 0 A286 286 0 0 1 143 247.68" stroke-width="3" stroke-opacity=".7" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(744 234) scale(1.6875)">
+   <rect x="7" y="13" width="242" height="242" rx="55" fill="#090D14" opacity=".46"/>
+   <rect x="9" y="9" width="238" height="238" rx="52" fill="url(#body)"/>
+   <rect x="10.5" y="10.5" width="235" height="235" rx="50.5" fill="none" stroke="#414A57" stroke-width="3"/>
+   <circle cx="128" cy="128" r="81" fill="#111720" stroke="url(#ring)" stroke-width="20"/>
+   <path d="M112 98 L160 128 L112 158 Z" fill="#F2F3F5" stroke="#F2F3F5" stroke-width="2" stroke-linejoin="round"/>
+ </g>
+ <g fill="#D7F178"><circle cx="465" cy="307" r="4" opacity=".6"/><circle cx="1450" cy="565" r="4" opacity=".65"/><circle cx="1374" cy="184" r="2.5" opacity=".45"/></g>
+</svg>

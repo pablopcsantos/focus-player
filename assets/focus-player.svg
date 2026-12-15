@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Grafite/lima do tema Qt. Triângulo menor, centroide no ponto (128,128). -->
-  <rect x="9" y="9" width="238" height="238" rx="52" fill="#151922"/>
-  <circle cx="128" cy="128" r="81" fill="none" stroke="#303C32" stroke-width="22"/>
-  <circle cx="128" cy="128" r="81" fill="none" stroke="#D7F178" stroke-width="18"/>
-  <path d="M112 98 L160 128 L112 158 Z" fill="#F2F3F5"/>
+  <defs>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="256" y2="256">
+      <stop offset="0" stop-color="#28313D"/><stop offset="0.5" stop-color="#151922"/><stop offset="1" stop-color="#0D1119"/>
+    </linearGradient>
+    <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="256" y2="256">
+      <stop offset="0" stop-color="#EFFBBF"/><stop offset="0.5" stop-color="#D7F178"/><stop offset="1" stop-color="#A5D45D"/>
+    </linearGradient>
+  </defs>
+  <rect x="9" y="9" width="238" height="238" rx="52" fill="url(#body)"/>
+  <rect x="10.5" y="10.5" width="235" height="235" rx="50.5" fill="none" stroke="#414A57" stroke-width="3"/>
+  <circle cx="128" cy="128" r="81" fill="#111720" stroke="url(#ring)" stroke-width="20"/>
+  <path d="M112 98 L160 128 L112 158 Z" fill="#F2F3F5" stroke="#F2F3F5" stroke-width="2" stroke-linejoin="round"/>
 </svg>

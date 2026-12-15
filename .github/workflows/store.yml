@@ -37,6 +37,18 @@ jobs:
           python -m pip install --disable-pip-version-check -r modern/requirements.txt
       - name: Qt interface smoke test
         run: python -m scripts.smoke_modern_gui
+      - name: Generate Microsoft Store artwork
+        run: python -m scripts.build_store_art
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FocusPlayer-Store-Art
+          path: |
+            dist/StoreArt/*.png
+            assets/focus-player.svg
+            assets/store/hero.svg
+            store/ARTES.md
+          if-no-files-found: error
+          retention-days: 90
       - name: Source preview
         run: |
           python scripts/build_icon.py

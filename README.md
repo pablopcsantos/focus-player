@@ -12,6 +12,7 @@ Abra [Actions](https://github.com/pablopcsantos/focus-player/actions/workflows/s
 | --- | --- |
 | `FocusPlayer-MSIX-LOCAL-TEST` | Instalar em seu PC de testes. Inclui MSIX assinado, certificado público temporário, instruções e SHA-256. |
 | `FocusPlayer-MSIX-STORE` | Enviar ao Partner Center. MSIX sem assinatura; não é instalável diretamente. |
+| `FocusPlayer-Store-Art` | Ícone 300×300, arte hero 16:9 em Full HD/4K e fontes vetoriais para a listagem. |
 | `FocusPlayer-Source-Preview` | Prévia de código com iniciador e captura de interface; requer Python 3.11+ x64 e VLC 3.x x64 instalados. |
 
 Para testar o MSIX, siga o arquivo `LEIA-ME-TESTE-LOCAL.txt` do próprio artefato. O certificado deve ser confiado somente em **Pessoas Confiáveis do Computador Local**, no computador de testes. Não use o arquivo de teste para publicação. Ambos os MSIX incluem o motor VLC e o runtime Python/Qt, sem instalação separada dessas dependências. O erro 0x800B010A ao abrir o MSIX da Store é esperado enquanto estiver sem assinatura confiável.
@@ -40,3 +41,7 @@ A identidade oficial e a versão inicial `1.0.0.0` estão em [store/identity.jso
 `modern/` (player Qt, tradução e regras de foco), `assets/` (ícone), `scripts/` (empacotamento/testes), `store/` (MSIX, identidade, listagem e assinatura local), `tests/` e `.github/workflows/` (CI). Os mecanismos de isolamento Win32 e as antigas políticas de bloqueio não fazem parte desta implementação. O histórico Git foi preservado.
 
 Documentação: [interface](docs/GUI-FOCUS-DARK.md), [código Qt](modern/README.md), [licenças](docs/LICENCAS-E-DISTRIBUICAO.md), [privacidade (rascunho)](docs/PRIVACIDADE.md).
+
+## Artes da Microsoft Store
+
+O ícone do executável e do MSIX utiliza o acabamento grafite/lima atualizado. O artefato `FocusPlayer-Store-Art` contém os PNGs de listagem e as fontes SVG. Consulte [o guia de artes e capturas](store/ARTES.md). As capturas reais do programa instalado ainda precisam ser produzidas; não use as imagens promocionais como screenshots.

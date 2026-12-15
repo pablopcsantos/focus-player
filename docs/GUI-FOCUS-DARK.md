@@ -4,7 +4,7 @@
 
 Tema grafite muito escuro: fundo `#0D0F14`, superfícies `#151922` / `#1C212B`, destaque lima `#D7F178`, texto `#F2F3F5`. Botões arredondados, ícones SVG outline e janela inicial pequena (535 × 255 pixels no escalonamento padrão). Apenas um botão de ajustes com ícone de controles deslizantes.
 
-O ícone principal é mantido em `assets/focus-player.svg` e convertido em ICO multirresolução por `scripts/build_icon.py`. O triângulo central usa vértices (112,98), (160,128), (112,158), cujo centroide é (128,128).
+O ícone principal é mantido em `assets/focus-player.svg` e convertido em ICO multirresolução por `scripts/build_icon.py`. O acabamento do ícone usa degradê grafite, anel lima de 20 px e contorno discreto. O triângulo central usa vértices (112,98), (160,128), (112,158), cujo centroide é (128,128).
 
 ## Fluxo
 

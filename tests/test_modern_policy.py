@@ -110,6 +110,12 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn('M112 98 L160 128 L112 158', svg)
         self.assertIn("#151922", svg)
         self.assertIn("#D7F178", svg)
+        self.assertIn('stroke-width="20"', svg)
+        hero = Path("assets/store/hero.svg").read_text(encoding="utf-8")
+        self.assertIn('viewBox="0 0 1920 1080"', hero)
+        self.assertIn("M112 98 L160 128 L112 158", hero)
+        self.assertNotIn("<text", hero)
+        self.assertNotIn("<image", hero)
         a,b,c=(112,98),(160,128),(112,158)
         self.assertEqual((sum(x for x,y in (a,b,c))/3,
                           sum(y for x,y in (a,b,c))/3), (128,128))
