@@ -106,10 +106,10 @@ Baixe `FocusPlayer-Store-Art` em Actions. O ícone 300×300 e as artes hero Full
 
 - Instalar **através da Microsoft Store ou de MSIX de testes assinado** em Windows 11 Home limpo, **sem VLC instalado**. Verificar que a reprodução com libVLC embarcada e plugins funciona offline com MP4/H.264, MKV, áudio, legendas e controle de velocidade.
 - Conferir ícones, seletor de arquivos, modo sempre no topo, Ctrl+Alt+Del, saída por frase, pausa, fim natural, preferências multilíngues e retorno à janela compacta.
-- Executar o **Windows App Certification Kit** no pacote real e corrigir erros relevantes. Avaliar acessibilidade (teclado, Narrador, DPI e alto contraste) e restauração segura da janela.
-- Revisar **licenças de componentes Qt/PySide6, libVLC e codecs/plugins**, incluindo avisos, fontes e obrigações de relink LGPL. O documento `THIRD-PARTY-NOTICES.txt` é ponto de partida, **não prova de conformidade jurídica**.
+- O WACK está descontinuado; a verificação local é opcional. Consulte [o guia WACK](WACK.md) e o artefato FocusPlayer-WACK; corrija erros aplicáveis. Avaliar acessibilidade (teclado, Narrador, DPI e alto contraste) e restauração segura da janela.
+- Revisar **licenças de componentes Qt/PySide6, libVLC e codecs/plugins**, incluindo avisos, fontes e obrigações de relink LGPL. Consulte [a revisão de licenças](../docs/LICENCAS-E-DISTRIBUICAO.md) e o artefato FocusPlayer-License-Audit. O inventário não comprova conformidade; **não publicar até resolver os bloqueios de redistribuição**.
 - Preparar pelo menos uma **captura real** do aplicativo em PNG para a listagem, de desktop 1366 × 768 ou maior. As capturas do job GUI headless de 535 × 255 não atendem a esse propósito e não devem ser esticadas artificialmente.
-- Inserir as descrições de `store/listing/`, classificação indicativa e requisitos de sistema no Partner Center. Disponibilizar política de privacidade em URL pública (obrigatória para aplicativos desktop Win32 empacotados); consulte `docs/PRIVACIDADE.md`.
+- Inserir as descrições de `store/listing/`, classificação indicativa e requisitos de sistema no Partner Center. A [política de privacidade pública](https://github.com/pablopcsantos/focus-player/blob/main/docs/PRIVACIDADE.md) está disponível no repositório público; informe a URL no Partner Center. Use [as notas de certificação](CERTIFICATION-NOTES.md).
 - A função sempre no topo **não impede a execução de outros programas**; não afirmar o contrário na descrição de loja.
 - Só enviar para certificação após testes com a instalação completa, não apenas com o player executado a partir do repositório.
 

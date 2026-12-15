@@ -68,7 +68,7 @@ jobs:
     name: Windows x64 MSIX and local test
     needs: validate
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: powershell
@@ -93,6 +93,12 @@ jobs:
           $env:FOCUS_STORE_SMOKE_ONLY = "0"
           $env:FOCUS_STORE_LOCAL_TEST_ONLY = "0"
           .\store\build_msix.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FocusPlayer-License-Audit
+          path: dist/LicenseAudit/
+          if-no-files-found: error
+          retention-days: 90
       - name: Isolate production artifact
         run: |
           $packages = @(Get-ChildItem -LiteralPath "dist/Store" -Filter "*.msix" -File)
@@ -172,3 +178,20 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+      - name: Attempt optional WACK pre-submission checks
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Path "dist/WACK" -Force | Out-Null
+          '{"status":"STARTED_NO_RESULT","message":"Attempt interrupted or no result written; inspect logs."}' | Set-Content "dist/WACK/status.json" -Encoding UTF8
+          $signed = @(Get-ChildItem -LiteralPath "dist/LocalTest" -Filter "*_LOCAL-TEST.msix" -File)
+          if ($signed.Count -ne 1) { throw "Missing signed MSIX" }
+          .\store\run_wack.ps1 -PackagePath $signed[0].FullName -CertificatePath "dist/LocalTest/FocusPlayer-LOCAL-TEST-PUBLIC.cer"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: FocusPlayer-WACK
+          path: dist/WACK/
+          if-no-files-found: warn
+          retention-days: 90

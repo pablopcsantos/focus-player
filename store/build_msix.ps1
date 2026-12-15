@@ -104,6 +104,10 @@ Write-Host "Staging offline desktop MSIX..."
 python -m store.prepare_msix --lgpl-license "$lgplFile" --exe-dir "dist/FocusPlayer" --vlc-zip "$archive" --vlc-sha256 "$vlcHash" --staging "$stage" --identity-name "$identityName" --publisher "$publisher" --publisher-display-name "$publisherDisplay" --version "$version"
 if ($LASTEXITCODE -ne 0) { throw "MSIX staging failed" }
 
+# Collect third-party notices and actual staged-file inventory.
+python -m store.collect_licenses --staging "$stage" --out "dist/LicenseAudit"
+if ($LASTEXITCODE -ne 0) { throw "Third-party inventory collection failed" }
+
 # Validate that the bundled VLC DLLs can actually load in the Windows build
 # environment, without any VLC installation and without touching user files.
 $env:PYTHON_VLC_LIB_PATH = Join-Path $stage "VLC\libvlc.dll"

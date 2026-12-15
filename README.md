@@ -44,11 +44,16 @@ A identidade oficial e a versão inicial `1.0.0.0` estão em [store/identity.jso
 
 `modern/` (player Qt, tradução e regras de foco), `assets/` (ícone), `scripts/` (empacotamento/testes), `store/` (MSIX, identidade, listagem e assinatura local), `tests/` e `.github/workflows/` (CI). Os mecanismos de isolamento Win32 e as antigas políticas de bloqueio não fazem parte desta implementação. O histórico Git foi preservado.
 
-Documentação: [interface](docs/GUI-FOCUS-DARK.md), [código Qt](modern/README.md), [licenças](docs/LICENCAS-E-DISTRIBUICAO.md), [privacidade (rascunho)](docs/PRIVACIDADE.md).
+Documentação: [interface](docs/GUI-FOCUS-DARK.md), [código Qt](modern/README.md), [licenças](docs/LICENCAS-E-DISTRIBUICAO.md), [privacidade](docs/PRIVACIDADE.md).
 
 ## Artes da Microsoft Store
 
 O ícone do executável e do MSIX utiliza o acabamento grafite/lima atualizado. O artefato `FocusPlayer-Store-Art` contém os PNGs de listagem e as fontes SVG. Consulte [o guia de artes e capturas](store/ARTES.md). As capturas reais do programa instalado ainda precisam ser produzidas; não use as imagens promocionais como screenshots.
+
+
+## Preparação para certificação
+
+[Política de privacidade pública](https://github.com/pablopcsantos/focus-player/blob/main/docs/PRIVACIDADE.md) · [Revisão de licenças](docs/LICENCAS-E-DISTRIBUICAO.md) · [Notas de certificação](store/CERTIFICATION-NOTES.md) · [WACK](store/WACK.md). O workflow coleta inventário e avisos em `FocusPlayer-License-Audit` e tenta o WACK opcional em `FocusPlayer-WACK`. O WACK está descontinuado; examine os relatórios reais. A revisão técnica não autoriza redistribuição: resolver os bloqueios de licenças antes do envio.
 
 ## 👤 Autoria e desenvolvimento
 
