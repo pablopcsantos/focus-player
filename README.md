@@ -1,5 +1,9 @@
 # Focus Player
 
+*Outros idiomas: [English](README-en.md) · [Español](README-es.md)*
+
+---
+
 Reprodutor de vídeos locais para Windows 10/11 x64, com interface escura Qt/PySide6 e libVLC. Durante a sessão, o vídeo ocupa a tela inteira e a janela permanece sempre acima das janelas comuns para reduzir distrações.
 
 **Repositório oficial:** [pablopcsantos/focus-player](https://github.com/pablopcsantos/focus-player). O desenvolvimento e a compilação agora utilizam o GitHub e GitHub Actions. A identidade do produto na Microsoft Store permanece a mesma.
@@ -34,7 +38,7 @@ O workflow [Focus Player - Microsoft Store](.github/workflows/store.yml) executa
 
 A identidade oficial e a versão inicial `1.0.0.0` estão em [store/identity.json](store/identity.json). A migração não altera o PFN nem exige uma nova reserva no Partner Center. Para atualizações, incremente a versão (último campo 0).
 
-**Publicação ainda pendente:** teste do MSIX instalado sem VLC separado, avaliação de licenças Qt/libVLC e plugins, WACK, capturas reais, privacidade e submissão ao Partner Center. Os artefatos de CI não equivalem a uma aprovação da Microsoft. Leia [o guia de publicação e teste](store/README.md).
+**Situação:** os testes automatizados e o empacotamento Windows do workflow de identidade visual foram concluídos com sucesso. O autor relatou sucesso no teste local do Windows (sem detalhar cada cenário ou a presença de VLC externo). **Publicação ainda pendente:** confirmação de reprodução sem VLC separado, avaliação de licenças Qt/libVLC e plugins, WACK, capturas reais, privacidade e submissão ao Partner Center. Os artefatos de CI não equivalem a uma aprovação da Microsoft. Leia [o guia de publicação e teste](store/README.md).
 
 ## Estrutura
 
@@ -45,3 +49,11 @@ Documentação: [interface](docs/GUI-FOCUS-DARK.md), [código Qt](modern/README.
 ## Artes da Microsoft Store
 
 O ícone do executável e do MSIX utiliza o acabamento grafite/lima atualizado. O artefato `FocusPlayer-Store-Art` contém os PNGs de listagem e as fontes SVG. Consulte [o guia de artes e capturas](store/ARTES.md). As capturas reais do programa instalado ainda precisam ser produzidas; não use as imagens promocionais como screenshots.
+
+## 👤 Autoria e desenvolvimento
+
+Aplicação desktop de reprodução de vídeos desenvolvida de forma independente por Pablo Phillipe Cândido dos Santos, destinada a apoiar sessões de estudo com menos distrações, por meio da reprodução em tela cheia e de uma confirmação de encerramento antecipado.
+
+O desenvolvimento contou com ferramentas de inteligência artificial generativa como recurso auxiliar, mantendo-se sob responsabilidade do autor a concepção, implementação, integração e verificação do projeto.
+
+Currículo Lattes: [http://lattes.cnpq.br/9500873674712528](http://lattes.cnpq.br/9500873674712528)
