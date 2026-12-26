@@ -22,6 +22,16 @@ VERSION = "1.0.0.0"
 
 
 class StoreManifestTests(unittest.TestCase):
+    def test_optional_startup_opens_the_player(self):
+        root = ET.fromstring(make_manifest(NAME, PUBLISHER, DISPLAY, VERSION))
+        desktop = "{http://schemas.microsoft.com/appx/manifest/desktop/windows10}"
+        extension = root.find(f".//{desktop}Extension[@Category='windows.startupTask']")
+        self.assertIsNotNone(extension)
+        self.assertEqual(extension.get("Executable"), "FocusPlayer.exe")
+        task = extension.find(desktop + "StartupTask")
+        self.assertEqual(task.get("TaskId"), "FocusPlayerStartup")
+        self.assertEqual(task.get("Enabled"), "false")
+
     def test_reserved_partner_center_identity_is_exact(self):
         identity = json.loads(Path("store/identity.json").read_text(encoding="utf-8"))
         self.assertEqual(identity["package_identity_name"], "pablopcdsantos.FocusPlayer")
@@ -29,7 +39,7 @@ class StoreManifestTests(unittest.TestCase):
         self.assertEqual(identity["publisher_display_name"], "pablopcdsantos")
         self.assertEqual(identity["package_family_name"], "pablopcdsantos.FocusPlayer_hs8prrfh4q9y2")
         self.assertEqual(identity["package_sid"], "S-1-15-2-2773707184-3770864893-1275656492-4243042960-2144263872-2037831866-281401886")
-        self.assertEqual(identity["default_version"], "1.0.2.0")
+        self.assertEqual(identity["default_version"], "1.0.3.0")
         self.assertEqual(identity["package_display_name"], "FocusPlayer")
         manifest = ET.fromstring(make_manifest(
             identity["package_identity_name"],
