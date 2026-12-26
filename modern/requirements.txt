@@ -1,3 +1,5 @@
 # QtWidgets + QtSvg come from Essentials; avoid full PySide6 Addons/WebEngine/Pdf.
 PySide6_Essentials>=6.8,<7
 python-vlc==3.0.21203
+winrt-Windows.ApplicationModel==3.2.1; sys_platform == "win32"
+winrt-Windows.Foundation==3.2.1; sys_platform == "win32"

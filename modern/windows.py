@@ -19,3 +19,27 @@ def dark_titlebar(widget) -> bool:
     except (AttributeError, OSError, TypeError, ValueError):
         pass
     return False
+
+
+def startup_state(enable: bool | None = None) -> tuple[bool, bool]:
+    """Return (enabled, editable) from Windows, without caching policy in QSettings."""
+    if os.name != "nt":
+        return False, False
+    import asyncio
+
+    async def access():
+        from winrt.windows.applicationmodel import StartupTask, StartupTaskState
+        task = await StartupTask.get_async("FocusPlayerStartup")
+        if enable is True and task.state == StartupTaskState.DISABLED:
+            await task.request_enable_async()
+        elif enable is False and task.state == StartupTaskState.ENABLED:
+            task.disable()
+        state = task.state
+        return (state in (StartupTaskState.ENABLED, StartupTaskState.ENABLED_BY_POLICY),
+                state in (StartupTaskState.ENABLED, StartupTaskState.DISABLED))
+
+    try:
+        return asyncio.run(asyncio.wait_for(access(), timeout=5))
+    except (ImportError, OSError, RuntimeError, ValueError, AttributeError):
+        # Source previews have no package identity or registered startup task.
+        return False, False

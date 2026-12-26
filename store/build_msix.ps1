@@ -74,7 +74,7 @@ python -m pip install --disable-pip-version-check -r modern/requirements.txt "py
 if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
 python scripts/build_icon.py
 if ($LASTEXITCODE -ne 0) { throw "ICO generation failed" }
-python -m PyInstaller --noconfirm --clean --onedir --windowed --name FocusPlayer --icon "assets/focus-player.ico" --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
+python -m PyInstaller --noconfirm --clean --onedir --windowed --collect-submodules winrt --name FocusPlayer --icon "assets/focus-player.ico" --add-data "assets/focus-player.ico;modern/assets" focus_modern.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller onedir build failed" }
 if (-not (Test-Path "dist/FocusPlayer/FocusPlayer.exe")) {
     throw "Missing dist/FocusPlayer/FocusPlayer.exe"

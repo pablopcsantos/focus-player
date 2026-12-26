@@ -27,6 +27,7 @@ For MSIX testing, follow `LEIA-ME-TESTE-LOCAL.txt` in the artifact. Trust the pu
 - Fullscreen, always-on-top playback; returns to the compact window when the session ends.
 - Duration (0–240 minutes) is a watched-time goal only; pauses do not count. Zero disables the goal, and reaching it does not end playback.
 - Pause confirmation and exact manual transcription of a configurable 40–500-character phrase for early exit, without pasting.
+- Settings → Playback controls rewind for the button and Left arrow (1–3600 s, default 10 s) and opening the window at Windows sign-in (MSIX). Use − and + for 0.05× steps.
 - Review of watched sections, 0.25–4x speed, 0–200% volume, mute, audio tracks, external subtitles, aspect ratio and frame capture.
 - Brazilian Portuguese, Spanish and English. Preferences are stored locally; custom phrases are preserved.
 
@@ -36,7 +37,7 @@ Always-on-top is a visual aid, not a Windows lock. Other applications can run, a
 
 The [FocusPlayer - Microsoft Store](.github/workflows/store.yml) workflow runs domain and manifest tests, offscreen Qt interface tests, Windows x64 packaging with PyInstaller onedir and MakeAppx, and signature verification for the test package. It runs on pushes to main or manually via Actions > Run workflow. The production MSIX is preserved before signing a separate copy. No private key is distributed.
 
-The official identity and candidate version `1.0.2.0` are in [store/identity.json](store/identity.json). The app owner confirmed the reserved name `FocusPlayer` (no space), used in both MSIX DisplayName fields and the interface. Only Windows 10/11 Desktop x64 is supported.
+The official identity and candidate version `1.0.3.0` are in [store/identity.json](store/identity.json). The app owner confirmed the reserved name `FocusPlayer` (no space), used in both MSIX DisplayName fields and the interface. Only Windows 10/11 Desktop x64 is supported.
 
 **Status:** automated tests and Windows packaging in the visual-identity workflow succeeded. The author reported a successful local Windows test (without specifying every scenario or whether VLC was separately installed). **Publication remains pending:** confirmation of playback without separate VLC, Qt/libVLC and plugin license review, WACK, real screenshots, privacy and Partner Center submission. CI artifacts do not constitute Microsoft approval. See [the publication and testing guide](store/README.md).
 

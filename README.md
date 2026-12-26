@@ -27,6 +27,7 @@ Para testar o MSIX, siga o arquivo `LEIA-ME-TESTE-LOCAL.txt` do próprio artefat
 - Tela cheia sempre em primeiro plano durante a sessão. Retorno à janela compacta ao terminar.
 - Duração (0–240 minutos) é apenas uma meta de tempo assistido; pausas não contam. Zero desativa a meta e atingir a meta não termina o vídeo.
 - Confirmação para pausar e digitação exata, sem colagem, de uma frase editável de 40–500 caracteres para sair antes do fim.
+- Em Configurações → Reprodução, ajuste o retrocesso do botão e da seta esquerda (1–3600 s, padrão de 10 s) e escolha se a janela deve abrir ao entrar no Windows (MSIX). Os botões − e + ajustam a velocidade em 0,05×.
 - Revisão de segmentos já vistos, velocidade 0,25–4x, volume 0–200%, mudo, faixa de áudio, legendas externas, proporção e captura de quadro.
 - Idiomas Português (Brasil), Español e English. Preferências armazenadas localmente; frases personalizadas são preservadas.
 
@@ -36,7 +37,7 @@ O primeiro plano é uma barreira visual, não um bloqueio do Windows. Outros apl
 
 O workflow [FocusPlayer - Microsoft Store](.github/workflows/store.yml) executa testes de domínio, manifesto, interface Qt offscreen, empacotamento Windows x64 com PyInstaller onedir e MakeAppx e verificação da assinatura do pacote de teste. É acionado por push em main ou manualmente em Actions > Run workflow. O MSIX de produção é preservado antes de assinar uma cópia separada. Nenhuma chave privada é distribuída.
 
-A identidade oficial e a versão candidata `1.0.2.0` estão em [store/identity.json](store/identity.json). O nome reservado confirmado pelo responsável pelo aplicativo é `FocusPlayer` (sem espaço), usado nos dois campos DisplayName do MSIX e na interface. Apenas Windows 10/11 Desktop x64 é suportado.
+A identidade oficial e a versão candidata `1.0.3.0` estão em [store/identity.json](store/identity.json). O nome reservado confirmado pelo responsável pelo aplicativo é `FocusPlayer` (sem espaço), usado nos dois campos DisplayName do MSIX e na interface. Apenas Windows 10/11 Desktop x64 é suportado.
 
 **Situação:** os testes automatizados e o empacotamento Windows do workflow de identidade visual foram concluídos com sucesso. O autor relatou sucesso no teste local do Windows (sem detalhar cada cenário ou a presença de VLC externo). **Publicação ainda pendente:** confirmação de reprodução sem VLC separado, avaliação de licenças Qt/libVLC e plugins, WACK, capturas reais, privacidade e submissão ao Partner Center. Os artefatos de CI não equivalem a uma aprovação da Microsoft. Leia [o guia de publicação e teste](store/README.md).
 

@@ -4,7 +4,6 @@ Módulo separado do binário Win32 legado até a validação de paridade no Wind
 """
 from __future__ import annotations
 
-import math
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -81,6 +80,7 @@ class FocusWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.settings = QSettings("FocusPlayer", "Modern")
+        self.rewind_seconds = max(1, min(3600, self.settings.value("rewind_seconds", 10, type=int)))
         self.backend = VLCBackend(self)
         self.backend.progressed.connect(self._progress)
         self.backend.ended.connect(self._completed)
@@ -212,10 +212,13 @@ class FocusWindow(QMainWindow):
         if self.session:
             return
         dialog = SettingsDialog(self, phrase=self.exit_phrase, language=self.language)
+        dialog.rewind_seconds.setValue(self.rewind_seconds)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         if dialog.saved_phrase is None or dialog.saved_language is None:
             return
+        self.rewind_seconds = dialog.rewind_seconds.value()
+        self.settings.setValue("rewind_seconds", self.rewind_seconds)
         self.settings.setValue("language", dialog.saved_language)
         if is_default_exit_phrase(dialog.saved_phrase):
             self.settings.remove("exit_phrase")
@@ -245,7 +248,7 @@ class FocusWindow(QMainWindow):
             self.playing_title.setText(t("video_title"))
         self.focus_status.setText(t("focus_active"))
         self.leave_button.setText(t("end"))
-        self.rewind.setToolTip(t("rewind_tip"))
+        self.rewind.setToolTip(t("rewind_tip", seconds=self.rewind_seconds))
         self.forward.setToolTip(t("forward_tip"))
         self.speed.setToolTip(t("speed_tip"))
         self.mute.setToolTip(t("mute_tip"))
@@ -255,7 +258,10 @@ class FocusWindow(QMainWindow):
         self.shortcut_label.setText(t("shortcut_hint"))
         self.session_info.setText(t("time_studied", time="00:00"))
         self.pause.setText(t("pause"))
-        current_rate = 4 ** ((self.speed.value() - 50) / 50)
+        for button, key in ((self.slower, "slower"), (self.faster, "faster")):
+            button.setToolTip(t(key))
+            button.setAccessibleName(t(key))
+        current_rate = self.speed.value() / 100
         self.speed_label.setText(self._rate_text(current_rate))
 
 
@@ -295,6 +301,7 @@ class FocusWindow(QMainWindow):
 
         top = flex(16)
         self.timeline = QSlider(Qt.Orientation.Horizontal)
+        self.timeline.setMinimumHeight(30)
         self.timeline.setRange(0, 10000)
         self.timeline.setEnabled(False)
         self.timeline.sliderPressed.connect(self._timeline_start)
@@ -305,10 +312,10 @@ class FocusWindow(QMainWindow):
         top.addWidget(self.timestamp)
         bar.addLayout(top)
 
-        bottom = flex(12)
+        bottom = flex(6)
         self.rewind = PillButton("", glyph="skipback")
 
-        self.rewind.clicked.connect(lambda: self._seek_relative(-10000))
+        self.rewind.clicked.connect(lambda: self._seek_relative(-1000 * self.rewind_seconds))
         bottom.addWidget(self.rewind)
         self.pause = PillButton("", glyph="pause", kind="primary")
         self.pause.clicked.connect(self._pause)
@@ -318,19 +325,30 @@ class FocusWindow(QMainWindow):
 
         self.forward.clicked.connect(lambda: self._seek_relative(10000))
         bottom.addWidget(self.forward)
-        bottom.addSpacing(9)
+        bottom.addSpacing(3)
 
         self.speed_label = PillButton("1,00×")
         self.speed_label.clicked.connect(self._speed_menu)
         bottom.addWidget(self.speed_label)
         self.speed = QSlider(Qt.Orientation.Horizontal)
-        self.speed.setRange(0, 100)
+        self.speed.setRange(25, 400)
+        self.speed.setSingleStep(5)
+        self._accepted_speed = 100
         self.speed.setFixedWidth(118)
-        self.speed.setValue(50)
+        self.speed.setValue(100)
 
         self.speed.valueChanged.connect(self._speed_changed)
+        self.slower = PillButton("−")
+        self.faster = PillButton("+")
+        for button, step in ((self.slower, -5), (self.faster, 5)):
+            button.setFixedSize(36, 36)
+            button.setStyleSheet("QPushButton {padding: 0px; font-size: 19px;}")
+            button.clicked.connect(lambda checked=False, delta=step:
+                                   self.speed.setValue(self.speed.value() + delta))
+        bottom.addWidget(self.slower)
         bottom.addWidget(self.speed)
-        bottom.addSpacing(9)
+        bottom.addWidget(self.faster)
+        bottom.addSpacing(3)
 
         self.mute = PillButton("", glyph="volume")
 
@@ -406,7 +424,7 @@ class FocusWindow(QMainWindow):
         try:
             self.backend.open(str(self.selected_file), self.video_surface)
             self.backend.volume(80)
-            self.speed.setValue(50)
+            self.speed.setValue(100)
         except Exception as exc:
             self._failed(str(exc))
 
@@ -478,12 +496,14 @@ class FocusWindow(QMainWindow):
     def _speed_changed(self, value: int):
         if not self.session or not self.backend.player:
             return
-        factor = 4 ** ((value - 50) / 50)
-        factor = max(0.25, min(4.0, factor))
+        factor = value / 100
         if self.backend.rate(factor):
+            self._accepted_speed = value
             self.speed_label.setText(self._rate_text(factor))
         else:
-            self.speed.setValue(50)
+            self.speed.blockSignals(True)
+            self.speed.setValue(self._accepted_speed)
+            self.speed.blockSignals(False)
 
     def _speed_menu(self):
         menu = QMenu(self)
@@ -491,7 +511,7 @@ class FocusWindow(QMainWindow):
             action = menu.addAction(self._rate_text(rate))
             action.triggered.connect(
                 lambda checked=False, rate=rate: self.speed.setValue(
-                    int(50 + 50 * math.log(rate) / math.log(4))
+                    round(rate * 100)
                 )
             )
         menu.exec(self.speed_label.mapToGlobal(self.speed_label.rect().bottomLeft()))
@@ -602,11 +622,11 @@ class FocusWindow(QMainWindow):
         for seq, callback in (
             ("Escape", self._request_exit),
             ("Space", self._pause),
-            ("Left", lambda: self._seek_relative(-10000)),
+            ("Left", lambda: self._seek_relative(-1000 * self.rewind_seconds)),
             ("Right", lambda: self._seek_relative(10000)),
             ("Up", lambda: self.volume.setValue(min(200, self.volume.value() + 5))),
             ("Down", lambda: self.volume.setValue(max(0, self.volume.value() - 5))),
-            ("=", lambda: self.speed.setValue(50)),
+            ("=", lambda: self.speed.setValue(100)),
         ):
             shortcut = QShortcut(QKeySequence(seq), self)
             shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
@@ -635,7 +655,7 @@ def main():
     font = QFont("Segoe UI Variable", 10)
     app.setFont(font)
     window = FocusWindow()
-    window.show()
+    window.showNormal()
     # Do not maximize the launcher: it starts at the smallest practical size.
     screen = window.screen() or app.primaryScreen()
     if screen:

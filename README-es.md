@@ -27,6 +27,7 @@ Para probar el MSIX, siga `LEIA-ME-TESTE-LOCAL.txt` incluido en el artefacto. Co
 - Reproducción a pantalla completa y siempre en primer plano; regreso a la ventana compacta al finalizar.
 - Duración (0–240 minutos) es solo un objetivo de tiempo reproducido; las pausas no cuentan. Cero desactiva el objetivo y alcanzarlo no detiene el vídeo.
 - Confirmación para pausar y transcripción manual exacta de una frase configurable de 40–500 caracteres para finalizar antes de tiempo, sin pegar texto.
+- En Configuración → Reproducción, ajusta el retroceso del botón y la flecha izquierda (1–3600 s, 10 s por defecto) y la apertura de la ventana al iniciar sesión en Windows (MSIX). Usa − y + para pasos de 0,05×.
 - Revisión de fragmentos vistos, velocidad 0,25–4x, volumen 0–200%, silencio, pistas de audio, subtítulos externos, proporción y captura de fotogramas.
 - Portugués de Brasil, español e inglés. Preferencias guardadas localmente; se conservan las frases personalizadas.
 
@@ -36,7 +37,7 @@ El primer plano es una ayuda visual, no un bloqueo de Windows. Otros programas p
 
 El flujo [FocusPlayer - Microsoft Store](.github/workflows/store.yml) ejecuta pruebas de dominio y manifiesto, pruebas de interfaz Qt sin pantalla, empaquetado Windows x64 con PyInstaller onedir y MakeAppx, y verificación de la firma del paquete de pruebas. Se activa con cambios en main o manualmente en Actions > Run workflow. Se conserva el MSIX de producción antes de firmar una copia independiente. No se distribuye ninguna clave privada.
 
-La identidad oficial y la versión candidata `1.0.2.0` están en [store/identity.json](store/identity.json). El responsable de la aplicación confirmó el nombre reservado `FocusPlayer` (sin espacio), usado en ambos campos DisplayName del MSIX y en la interfaz. Solo se admite Windows 10/11 Desktop x64.
+La identidad oficial y la versión candidata `1.0.3.0` están en [store/identity.json](store/identity.json). El responsable de la aplicación confirmó el nombre reservado `FocusPlayer` (sin espacio), usado en ambos campos DisplayName del MSIX y en la interfaz. Solo se admite Windows 10/11 Desktop x64.
 
 **Estado:** las pruebas automatizadas y el empaquetado Windows del flujo de identidad visual finalizaron correctamente. El autor informó de una prueba local satisfactoria en Windows (sin detallar cada escenario ni si VLC estaba instalado por separado). **Publicación pendiente:** confirmar la reproducción sin VLC externo, revisar las licencias Qt/libVLC y plugins, WACK, capturas reales, privacidad y envío a Partner Center. Los artefactos de CI no equivalen a la aprobación de Microsoft. Consulte [la guía de publicación y pruebas](store/README.md).
 

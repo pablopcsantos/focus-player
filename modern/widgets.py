@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QRadialGradient
 from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
     QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
-    QTabWidget, QComboBox,
+    QTabWidget, QComboBox, QSpinBox, QCheckBox, QMessageBox,
 )
 from PySide6.QtGui import QKeySequence
 
@@ -14,7 +14,7 @@ from .policy import (
     normalize_exit_phrase, valid_exit_phrase,
 )
 from .theme import T
-from .windows import dark_titlebar
+from .windows import dark_titlebar, startup_state
 from .i18n import (
     LANGUAGES, normalized_language, translate,
     default_exit_phrase, is_default_exit_phrase,
@@ -221,6 +221,33 @@ class SettingsDialog(QDialog):
         form.addWidget(self.rule)
         self.tabs.addTab(general, "")
 
+        playback = QWidget()
+        controls = QVBoxLayout(playback)
+        controls.setContentsMargins(17, 20, 17, 16)
+        controls.setSpacing(16)
+        row = QHBoxLayout()
+        self.rewind_title = QLabel()
+        self.rewind_seconds = QSpinBox()
+        self.rewind_seconds.setRange(1, 3600)
+        self.rewind_seconds.setValue(10)
+        self.rewind_title.setBuddy(self.rewind_seconds)
+        row.addWidget(self.rewind_title)
+        row.addStretch()
+        row.addWidget(self.rewind_seconds)
+        controls.addLayout(row)
+        self.startup = QCheckBox()
+        self.initial_startup, editable = startup_state()
+        self.startup.setChecked(self.initial_startup)
+        self.startup.setEnabled(editable)
+        controls.addWidget(self.startup)
+        self.startup_hint = QLabel()
+        self.startup_hint.setWordWrap(True)
+        self.startup_hint.setObjectName("Muted")
+        self.startup_hint.setVisible(not editable)
+        controls.addWidget(self.startup_hint)
+        controls.addStretch()
+        self.tabs.addTab(playback, "")
+
         about = QWidget()
         about_layout = QVBoxLayout(about)
         about_layout.setContentsMargins(17, 15, 17, 15)
@@ -281,7 +308,11 @@ class SettingsDialog(QDialog):
         self.setWindowTitle(self._t("settings_title"))
         self.heading.setText(self._t("settings"))
         self.tabs.setTabText(0, self._t("general"))
-        self.tabs.setTabText(1, self._t("about"))
+        self.tabs.setTabText(1, self._t("playback"))
+        self.tabs.setTabText(2, self._t("about"))
+        self.rewind_title.setText(self._t("rewind_seconds"))
+        self.startup.setText(self._t("startup"))
+        self.startup_hint.setText(self._t("startup_help"))
         self.language_title.setText(self._t("language"))
         self.phrase_title.setText(self._t("exit_phrase_label"))
         self.editor.setPlaceholderText(self._t("phrase_placeholder"))
@@ -311,6 +342,16 @@ class SettingsDialog(QDialog):
     def _save(self) -> None:
         candidate = self._candidate()
         if valid_exit_phrase(candidate):
+            requested = self.startup.isChecked()
+            if requested != self.initial_startup:
+                enabled, editable = startup_state(requested)
+                if not editable or enabled != requested:
+                    self.startup.setChecked(enabled)
+                    self.initial_startup = enabled
+                    self.startup.setEnabled(editable)
+                    self.startup_hint.show()
+                    QMessageBox.warning(self, "FocusPlayer", self._t("startup_help"))
+                    return
             self.saved_phrase = candidate
             self.saved_language = self.language
             self.accept()

@@ -114,6 +114,7 @@ def qss(t: Theme = T) -> str:
         border: 1px solid {t.stroke}; selection-background-color: #3C4B35;
         padding: 8px; outline: none;
     }}
+    QSlider:horizontal {{min-height: 26px;}}
     QSlider::groove:horizontal {{
         border: none; height: 6px; background: #38404B; border-radius: 3px;
     }}
@@ -121,8 +122,8 @@ def qss(t: Theme = T) -> str:
         background: {t.accent}; border-radius: 3px;
     }}
     QSlider::handle:horizontal {{
-        background: {t.text}; width: 17px; height: 17px;
-        margin: -6px 0; border-radius: 8px;
+        background: {t.text}; width: 12px; height: 12px;
+        margin: -6px 0; border-radius: 9px;
         border: 3px solid {t.accent};
     }}
     QSlider::handle:horizontal:hover {{background: {t.accent_hover};}}

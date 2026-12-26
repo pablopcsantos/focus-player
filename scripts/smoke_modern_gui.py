@@ -46,6 +46,8 @@ def main():
         assert 505 <= w.width() <= 690, w.width()
         assert 245 <= w.height() <= 390, w.height()
         assert not w.isMaximized() and not w.isFullScreen()
+        assert w.tracks.text() == "Faixas de áudio"
+        assert w.timeline.minimumHeight() >= 26
         assert w.settings_button.toolTip() == "Configurações"
         assert not w.start_button.isEnabled()
         assert not hasattr(w, "mode_buttons")
@@ -53,10 +55,23 @@ def main():
         assert T.bg == "#0D0F14"
         assert len(w.findChildren(QPushButton)) >= 8
 
+        from unittest.mock import patch
+        with patch("modern.widgets.startup_state", return_value=(False, True)) as state:
+            settings = SettingsDialog(w)
+            settings.startup.setChecked(True)
+            settings.reject()
+            state.assert_called_once_with()
+            settings = SettingsDialog(w)
+            settings.startup.setChecked(True)
+            state.return_value = (True, True)
+            settings.save_button.click()
+            state.assert_called_with(True)
+
         def change_to_es():
             dlg = QApplication.activeModalWidget()
             assert isinstance(dlg, SettingsDialog)
-            assert dlg.tabs.count() == 2
+            assert dlg.tabs.count() == 3
+            dlg.rewind_seconds.setValue(30)
             dlg.language_combo.setCurrentIndex(dlg.language_combo.findData("es"))
             assert dlg.heading.text() == "Configuración"
             assert dlg.editor.toPlainText() == default_exit_phrase("es")
@@ -65,6 +80,8 @@ def main():
         QTimer.singleShot(0, change_to_es)
         w.settings_button.click()
         assert w.language == "es"
+        assert int(w.settings.value("rewind_seconds")) == 30
+        assert "30" in w.rewind.toolTip()
         assert w.settings.value("language") == "es"
         assert w.choose_button.text() == "Abrir vídeo"
         assert w.exit_phrase == default_exit_phrase("es")
@@ -114,6 +131,23 @@ def main():
         assert ("open", str(test_file)) in events
         assert w.pages.currentWidget() is w.player_page
 
+        from unittest.mock import Mock
+        w.backend.player = Mock()
+        w.backend.player.get_time.return_value = 45000
+        w.backend.player.set_rate.return_value = 0
+        w.session.max_seen_ms = 45000
+        w.rewind.click()
+        w.backend.player.set_time.assert_called_with(15000)
+        w.faster.click()
+        w.backend.player.set_rate.assert_called_with(1.05)
+        w.slower.click()
+        assert w.speed_label.text() == "1.00×"
+        for limit, button in ((25, w.slower), (400, w.faster)):
+            w.speed.setValue(limit)
+            button.click()
+            assert w.speed.value() == limit
+        w.speed.setValue(100)
+        w.backend.player = None
         w.session.watched_seconds = 1600  # Goal reached: still playing.
         w._progress(5000, 7000000, True)
         assert w.session is not None

@@ -21,6 +21,8 @@ FOUNDATION = "http://schemas.microsoft.com/appx/manifest/foundation/windows10"
 UAP = "http://schemas.microsoft.com/appx/manifest/uap/windows10"
 UAP10 = "http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
 RESCAP = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+DESKTOP = "http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+ET.register_namespace("desktop", DESKTOP)
 ET.register_namespace("", FOUNDATION)
 ET.register_namespace("uap", UAP)
 ET.register_namespace("uap10", UAP10)
@@ -119,7 +121,7 @@ def make_manifest(name: str, publisher: str, publisher_display: str,
     validate_identity(name, publisher, publisher_display, version)
     if display_name != "FocusPlayer":
         raise ValueError("DisplayName must exactly match the reserved name: FocusPlayer")
-    pkg = ET.Element(q(FOUNDATION, "Package"), {"IgnorableNamespaces": "uap10"})
+    pkg = ET.Element(q(FOUNDATION, "Package"), {"IgnorableNamespaces": "uap10 desktop"})
     ET.SubElement(pkg, q(FOUNDATION, "Identity"), {
         "Name": name, "Publisher": publisher, "Version": version,
         "ProcessorArchitecture": "x64"
@@ -157,6 +159,14 @@ def make_manifest(name: str, publisher: str, publisher_display: str,
         "Square150x150Logo": r"Assets\Square150x150Logo.png",
         "Square44x44Logo": r"Assets\Square44x44Logo.png",
         "BackgroundColor": "#151922",
+    })
+    extensions = ET.SubElement(app, q(FOUNDATION, "Extensions"))
+    startup = ET.SubElement(extensions, q(DESKTOP, "Extension"), {
+        "Category": "windows.startupTask", "Executable": "FocusPlayer.exe",
+        "EntryPoint": "Windows.FullTrustApplication",
+    })
+    ET.SubElement(startup, q(DESKTOP, "StartupTask"), {
+        "TaskId": "FocusPlayerStartup", "Enabled": "false", "DisplayName": display_name,
     })
     return ET.tostring(pkg, encoding="utf-8", xml_declaration=True)
 
